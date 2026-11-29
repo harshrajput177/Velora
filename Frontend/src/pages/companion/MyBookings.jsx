@@ -144,36 +144,27 @@ const MyBookings = () => {
         </div>
       </header>
 
-      {/* Summary Stats Row */}
-      <section className="mb-stats" aria-label="Booking summary">
-        <div className="mb-stat mb-stat-upcoming">
-          <div className="mb-stat-icon-wrap is-confirmed">
-            <FiCalendar size={15} />
-          </div>
-          <div className="mb-stat-body">
-            <span className="mb-stat-value">{counts.CONFIRMED}</span>
-            <span className="mb-stat-label">Upcoming</span>
-          </div>
+      {/* Unified Executive Summary Strip */}
+      <section className="mb-summary-strip" aria-label="Booking summary">
+        <div className="mb-summary-item">
+          <span className="mb-summary-num is-upcoming">{counts.CONFIRMED}</span>
+          <span className="mb-summary-lbl">Upcoming</span>
         </div>
 
-        <div className="mb-stat mb-stat-completed">
-          <div className="mb-stat-icon-wrap is-completed">
-            <FiCheckCircle size={15} />
-          </div>
-          <div className="mb-stat-body">
-            <span className="mb-stat-value">{counts.COMPLETED}</span>
-            <span className="mb-stat-label">Completed</span>
-          </div>
+        <div className="mb-summary-divider" aria-hidden="true" />
+
+        <div className="mb-summary-item">
+          <span className="mb-summary-num is-completed">{counts.COMPLETED}</span>
+          <span className="mb-summary-lbl">Completed</span>
         </div>
 
-        <div className="mb-stat mb-stat-accent">
-          <div className="mb-stat-icon-wrap is-rental">
-            <span className="mb-currency-symbol">₹</span>
-          </div>
-          <div className="mb-stat-body">
-            <span className="mb-stat-value">{formatINR(escrowHeld)}</span>
-            <span className="mb-stat-label">Est. Rental</span>
-          </div>
+        <div className="mb-summary-divider" aria-hidden="true" />
+
+        <div className="mb-summary-item mb-summary-item-accent">
+          <span className="mb-summary-num is-rental">{formatINR(escrowHeld)}</span>
+          <span className="mb-summary-lbl">
+            Est. Rental <small className="mb-summary-sublbl">• In-Hand</small>
+          </span>
         </div>
       </section>
 

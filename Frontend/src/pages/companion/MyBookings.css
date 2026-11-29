@@ -251,181 +251,175 @@
   width: 100%;
 }
 
-/* ---------- Summary Stats ---------- */
-.mb-stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin-bottom: 18px;
-}
-
-@media (min-width: 768px) {
-  .mb-stats {
-    grid-template-columns: 1fr 1fr 1.3fr;
-    gap: 14px;
-    margin-bottom: 24px;
-  }
-}
-
-.mb-stat {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 10px 10px;
+/* ---------- Unified Executive Summary Strip ---------- */
+.mb-summary-strip {
   display: flex;
   align-items: center;
-  gap: 8px;
-  box-shadow: 0 1px 4px rgba(20, 8, 23, 0.03);
+  justify-content: space-between;
+  background: #ffffff;
+  border: 1px solid var(--border-light, #EFE6EC);
+  border-radius: 14px;
+  padding: 10px 6px;
+  margin-bottom: 14px;
+  box-shadow: 0 2px 8px rgba(20, 8, 23, 0.04);
+  width: 100%;
 }
 
-@media (min-width: 768px) {
-  .mb-stat {
-    border-radius: 14px;
-    padding: 14px 18px;
-    gap: 12px;
+@media (min-width: 576px) {
+  .mb-summary-strip {
+    padding: 12px 14px;
+    border-radius: 16px;
   }
 }
 
-.mb-stat-icon-wrap {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
 @media (min-width: 768px) {
-  .mb-stat-icon-wrap {
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
-  }
-}
-
-.mb-stat-icon-wrap.is-confirmed {
-  background: var(--amber-soft);
-  color: var(--amber);
-}
-
-.mb-stat-icon-wrap.is-completed {
-  background: var(--green-soft);
-  color: var(--green);
-}
-
-.mb-stat-icon-wrap.is-rental {
-  background: var(--rose-soft);
-  color: var(--rose-dark);
-}
-
-.mb-currency-symbol {
-  font-weight: 800;
-  font-size: 0.95rem;
-}
-
-.mb-stat-body {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.mb-stat-label {
-  font-size: 0.68rem;
-  color: var(--muted);
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-@media (min-width: 768px) {
-  .mb-stat-label {
-    font-size: 0.78rem;
-  }
-}
-
-.mb-stat-value {
-  font-size: 1.05rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: var(--ink);
-  line-height: 1.15;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-@media (min-width: 768px) {
-  .mb-stat-value {
-    font-size: 1.6rem;
-  }
-}
-
-.mb-stat-accent {
-  background: var(--rose-soft);
-  border-color: #fcd4dd;
-}
-.mb-stat-accent .mb-stat-value {
-  color: var(--rose-dark);
-}
-
-/* ---------- Tabs (Segmented Control) ---------- */
-.mb-tabs-container {
-  margin-bottom: 18px;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-  margin-left: -14px;
-  margin-right: -14px;
-  padding-left: 14px;
-  padding-right: 14px;
-}
-
-@media (min-width: 768px) {
-  .mb-tabs-container {
-    margin-left: 0;
-    margin-right: 0;
-    padding-left: 0;
-    padding-right: 0;
+  .mb-summary-strip {
+    padding: 16px 24px;
+    border-radius: 18px;
     margin-bottom: 22px;
   }
 }
 
-.mb-tabs-container::-webkit-scrollbar {
-  display: none;
+.mb-summary-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-width: 0;
+  padding: 2px 4px;
+}
+
+.mb-summary-item-accent {
+  flex: 1.25;
+}
+
+.mb-summary-divider {
+  width: 1px;
+  height: 28px;
+  background: var(--line, #ece7e3);
+  flex-shrink: 0;
+}
+
+@media (min-width: 768px) {
+  .mb-summary-divider {
+    height: 38px;
+  }
+}
+
+.mb-summary-num {
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink, #1c1917);
+  line-height: 1.15;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .mb-summary-num {
+    font-size: 1.6rem;
+  }
+}
+
+.mb-summary-num.is-upcoming {
+  color: #140817;
+}
+
+.mb-summary-num.is-completed {
+  color: #15803d;
+}
+
+.mb-summary-num.is-rental {
+  color: #BE123C;
+}
+
+.mb-summary-lbl {
+  font-size: 0.67rem;
+  font-weight: 700;
+  color: var(--muted, #6B5B72);
+  margin-top: 3px;
+  white-space: nowrap;
+  letter-spacing: 0.2px;
+}
+
+@media (min-width: 768px) {
+  .mb-summary-lbl {
+    font-size: 0.78rem;
+  }
+}
+
+.mb-summary-sublbl {
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: #BE123C;
+  opacity: 0.9;
+}
+
+/* ---------- Tabs (Full-width Segmented Control) ---------- */
+.mb-tabs-container {
+  margin-bottom: 16px;
+  width: 100%;
+}
+
+@media (min-width: 768px) {
+  .mb-tabs-container {
+    margin-bottom: 22px;
+  }
 }
 
 .mb-tabs {
-  display: inline-flex;
-  gap: 5px;
+  display: flex;
+  width: 100%;
+  gap: 3px;
   background: #F3EEF2;
   padding: 3px;
   border-radius: 999px;
   border: 1px solid #EAE3E9;
-  min-width: max-content;
+}
+
+@media (min-width: 768px) {
+  .mb-tabs {
+    display: inline-flex;
+    width: auto;
+    gap: 6px;
+  }
 }
 
 .mb-tab {
+  flex: 1;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 13px;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 4px;
   border-radius: 999px;
   border: none;
   background: transparent;
   color: #6B5B72;
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   font-weight: 700;
   cursor: pointer;
   transition: all 0.2s ease;
   white-space: nowrap;
 }
 
+@media (min-width: 480px) {
+  .mb-tab {
+    font-size: 0.76rem;
+    padding: 6px 8px;
+    gap: 5px;
+  }
+}
+
 @media (min-width: 768px) {
   .mb-tab {
+    flex: initial;
     padding: 8px 16px;
     font-size: 0.84rem;
+    gap: 6px;
   }
 }
 
@@ -440,20 +434,22 @@
 }
 
 .mb-tab-count {
-  font-size: 0.68rem;
+  font-size: 0.65rem;
   background: rgba(20, 8, 23, 0.08);
   color: #6B5B72;
   border-radius: 999px;
-  padding: 1px 7px;
-  min-width: 20px;
+  padding: 1px 5px;
+  min-width: 16px;
   text-align: center;
   font-weight: 700;
+  line-height: 1.2;
 }
 
 .mb-tab.is-active .mb-tab-count {
-  background: rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.28);
   color: #ffffff;
 }
+
 
 /* ---------- Booking Cards ---------- */
 .mb-list {
