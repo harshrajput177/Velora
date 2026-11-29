@@ -1,0 +1,285 @@
+/* =====================================================
+   VELORA CURATED PACKAGES SECTION STYLES
+   File: Frontend/src/components/packages/CuratedPackagesSection.css
+   ===================================================== */
+
+.curated-section {
+  margin: 36px 0 24px;
+}
+
+@media (min-width: 768px) {
+  .curated-section {
+    margin: 48px 0 32px;
+  }
+}
+
+.curated-header {
+  margin-bottom: 18px;
+}
+
+.curated-pill-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #FFF1F4;
+  color: #BE123C;
+  border: 1px solid #FDA4AF;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.curated-title {
+  font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: #140817;
+  letter-spacing: -0.4px;
+  margin: 0 0 4px;
+}
+
+@media (min-width: 768px) {
+  .curated-title {
+    font-size: 1.85rem;
+  }
+}
+
+.curated-sub {
+  color: #6B5B72;
+  font-size: 0.85rem;
+  margin: 0;
+}
+
+/* Horizontal Swipe Wrapper on Mobile */
+.curated-scroll-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  margin: 0 -12px;
+  padding: 4px 12px 14px;
+}
+
+@media (min-width: 768px) {
+  .curated-scroll-wrap {
+    overflow-x: visible;
+    margin: 0;
+    padding: 0;
+  }
+}
+
+.curated-scroll-wrap::-webkit-scrollbar {
+  display: none;
+}
+
+.curated-grid {
+  display: flex;
+  gap: 14px;
+  min-width: max-content;
+}
+
+@media (min-width: 768px) {
+  .curated-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    min-width: 0;
+    gap: 18px;
+  }
+}
+
+/* Card */
+.curated-card {
+  width: 275px;
+  background: #ffffff;
+  border: 1px solid var(--border-light, #EFE6EC);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(20, 8, 23, 0.05);
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  flex-shrink: 0;
+}
+
+@media (min-width: 768px) {
+  .curated-card {
+    width: auto;
+  }
+}
+
+.curated-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 24px rgba(225, 29, 72, 0.12);
+}
+
+.curated-media {
+  position: relative;
+  width: 100%;
+  height: 155px;
+  overflow: hidden;
+  background: #140817;
+}
+
+.curated-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.4s ease;
+}
+
+.curated-card:hover .curated-img {
+  transform: scale(1.05);
+}
+
+.curated-badge-pill {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  color: #ffffff;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+.curated-meta-strip {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 18px 10px 6px;
+  background: linear-gradient(180deg, transparent 0%, rgba(20, 8, 23, 0.85) 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.curated-meta-strip span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.curated-body {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.curated-rating-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.curated-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #140817;
+}
+
+.star-fill {
+  color: #F59E0B;
+  fill: #F59E0B;
+}
+
+.curated-reviews-count {
+  font-size: 0.7rem;
+  color: #8C828D;
+}
+
+.curated-pkg-title {
+  font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #140817;
+  margin: 0 0 6px;
+  line-height: 1.3;
+}
+
+.curated-desc {
+  font-size: 0.78rem;
+  color: #6B5B72;
+  line-height: 1.4;
+  margin-bottom: 12px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.curated-inclusions {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 14px;
+}
+
+.curated-inc-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 0.74rem;
+  color: #372A3B;
+  line-height: 1.3;
+}
+
+.curated-footer {
+  margin-top: auto;
+  border-top: 1px solid var(--border-light, #EFE6EC);
+  padding-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.curated-price-wrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.curated-price {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #BE123C;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  line-height: 1.1;
+}
+
+.curated-price-label {
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: #8C828D;
+}
+
+.curated-book-btn {
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #FF3366 0%, #E11D48 100%);
+  color: #ffffff !important;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 8px rgba(225, 29, 72, 0.25);
+  white-space: nowrap;
+}
+
+.curated-book-btn:hover {
+  background: linear-gradient(135deg, #E11D48 0%, #BE123C 100%);
+  transform: translateY(-1px);
+}

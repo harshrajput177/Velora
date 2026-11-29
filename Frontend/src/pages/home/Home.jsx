@@ -524,7 +524,7 @@ const Home = () => {
           {/* Cards Grid */}
           <div className="row g-3 g-md-4">
             {filteredCompanions.map((companion) => (
-              <div key={companion.userId || companion.id} className="col-12 col-sm-6 col-lg-3">
+              <div key={companion.userId || companion.id} className="col-12 col-sm-6 col-lg-4 col-xl-3">
                 <ProfileCard
                   profile={companion}
                   onLike={handleLike}

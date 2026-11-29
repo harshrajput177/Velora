@@ -39,6 +39,7 @@ import { calculateCompatibility } from "../../utils/compatibility";
 import { useAuth } from "../../context/AuthContext";
 
 import CompanionBookingModal from "../../components/companion/CompanionBookingModal";
+import VoiceIntroPlayer from "../../components/audio/VoiceIntroPlayer";
 
 const FALLBACK_PHOTO =
   "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=800";
@@ -439,6 +440,104 @@ const CompanionProfile = () => {
             </div>
           </div>
 
+          {/* Voice Intro Player VIP */}
+          <VoiceIntroPlayer companion={companion} variant="card" className="cp-voice-vip" />
+
+          {/* About & Interests Card */}
+          <section className="cp-card cp-pad cp-about-card">
+            <h2 className="cp-h2">
+              <FiUser size={18} className="cp-rose" /> About {companion.firstName}
+            </h2>
+            {companion.occupation && (
+              <p className="cp-job">
+                <FiBriefcase size={14} /> {companion.occupation}
+              </p>
+            )}
+            <p className={`cp-bio ${!bioOpen && bioText.length > 150 ? "is-clamped" : ""}`}>
+              {bioText}
+            </p>
+            {bioText.length > 150 && (
+              <button type="button" className="cp-readmore" onClick={() => setBioOpen((o) => !o)}>
+                {bioOpen ? "Show less" : "Read more"}
+              </button>
+            )}
+
+            {companion.interests && companion.interests.length > 0 && (
+              <>
+                <h3 className="cp-h3">Interests &amp; Passions</h3>
+                <div className="cp-tags">
+                  {companion.interests.map((item, i) => (
+                    <span key={i} className="cp-tag">
+                      {item}
+                    </span>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {companion.companionActivities && companion.companionActivities.length > 0 && (
+              <>
+                <h3 className="cp-h3">Ideal Date Activities</h3>
+                <div className="cp-tags">
+                  {companion.companionActivities.map((act, i) => (
+                    <span key={i} className="cp-tag cp-tag-outline">
+                      <FiTarget size={12} /> {act}
+                    </span>
+                  ))}
+                </div>
+              </>
+            )}
+          </section>
+
+          {/* Compatibility Card */}
+          <section className="cp-card cp-pad cp-compat-section">
+            <div className="cp-compat-top">
+              <div className="cp-ring" style={{ "--p": compat.score }}>
+                <div className="cp-ring-inner">
+                  <strong>{compat.score}%</strong>
+                  <small>match</small>
+                </div>
+              </div>
+              <div>
+                <h3 className="cp-compat-title">
+                  <FiHeart size={16} /> Compatibility Match
+                </h3>
+                <p className="cp-compat-desc">{compat.highlightReason}</p>
+              </div>
+            </div>
+
+            <div className="cp-compat-meters">
+              {[
+                ["Vibe & lifestyle", compat.breakdown.vibeMatch],
+                ["Date style", compat.breakdown.dateStyle],
+                ["Conversation", compat.breakdown.conversation]
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <div className="cp-meter-head">
+                    <span>{label}</span>
+                    <span>{value}%</span>
+                  </div>
+                  <div className="cp-meter-bar-track">
+                    <div className="cp-meter-bar-fill" style={{ width: `${value}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {compat.commonInterests && compat.commonInterests.length > 0 && (
+              <div className="cp-compat-shared">
+                <small>Shared interests you both enjoy</small>
+                <div className="cp-tags">
+                  {compat.commonInterests.map((item, i) => (
+                    <span key={i} className="cp-tag cp-tag-outline">
+                      {item}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+
           {/* Photo gallery */}
           <section className="cp-card cp-pad cp-gallery">
             <div className="cp-section-head">
@@ -557,100 +656,6 @@ const CompanionProfile = () => {
                 <FiMessageCircle size={15} /> Chat
               </button>
             </div>
-
-            {/* Compatibility */}
-            <div className="cp-compat-card">
-              <div className="cp-compat-top">
-                <div className="cp-ring" style={{ "--p": compat.score }}>
-                  <div className="cp-ring-inner">
-                    <strong>{compat.score}%</strong>
-                    <small>match</small>
-                  </div>
-                </div>
-                <div>
-                  <h3 className="cp-compat-title">
-                    <FiHeart size={15} /> Compatibility
-                  </h3>
-                  <p className="cp-compat-desc">{compat.highlightReason}</p>
-                </div>
-              </div>
-
-              <div className="cp-compat-meters">
-                {[
-                  ["Vibe & lifestyle", compat.breakdown.vibeMatch],
-                  ["Date style", compat.breakdown.dateStyle],
-                  ["Conversation", compat.breakdown.conversation]
-                ].map(([label, value]) => (
-                  <div key={label}>
-                    <div className="cp-meter-head">
-                      <span>{label}</span>
-                      <span>{value}%</span>
-                    </div>
-                    <div className="cp-meter-bar-track">
-                      <div className="cp-meter-bar-fill" style={{ width: `${value}%` }} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {compat.commonInterests && compat.commonInterests.length > 0 && (
-                <div className="cp-compat-shared">
-                  <small>Shared interests</small>
-                  <div className="cp-tags">
-                    {compat.commonInterests.map((item, i) => (
-                      <span key={i} className="cp-tag cp-tag-outline">
-                        {item}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="cp-divider" />
-
-            {/* About */}
-            <h3 className="cp-h3">About</h3>
-            {companion.occupation && (
-              <p className="cp-job">
-                <FiBriefcase size={14} /> {companion.occupation}
-              </p>
-            )}
-            <p className={`cp-bio ${!bioOpen && bioText.length > 150 ? "is-clamped" : ""}`}>
-              {bioText}
-            </p>
-            {bioText.length > 150 && (
-              <button type="button" className="cp-readmore" onClick={() => setBioOpen((o) => !o)}>
-                {bioOpen ? "Show less" : "Read more"}
-              </button>
-            )}
-
-            {companion.interests && companion.interests.length > 0 && (
-              <>
-                <h3 className="cp-h3">Interests</h3>
-                <div className="cp-tags">
-                  {companion.interests.map((item, i) => (
-                    <span key={i} className="cp-tag">
-                      {item}
-                    </span>
-                  ))}
-                </div>
-              </>
-            )}
-
-            {companion.companionActivities &&
-              companion.companionActivities.length > 0 && (
-                <>
-                  <h3 className="cp-h3">Date activities</h3>
-                  <div className="cp-tags">
-                    {companion.companionActivities.map((act, i) => (
-                      <span key={i} className="cp-tag cp-tag-outline">
-                        <FiTarget size={12} /> {act}
-                      </span>
-                    ))}
-                  </div>
-                </>
-              )}
 
             {/* Safety */}
             <div className="cp-safety">

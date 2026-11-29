@@ -1,6 +1,7 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
-import { FiCheckCircle, FiMapPin, FiStar, FiHeart, FiZap, FiEye } from "react-icons/fi";
+import { FiCheckCircle, FiMapPin, FiStar, FiHeart, FiZap } from "react-icons/fi";
+import VoiceIntroPlayer from "../audio/VoiceIntroPlayer";
 import "./ProfileCard.css";
 
 const ProfileCard = ({
@@ -76,11 +77,17 @@ const ProfileCard = ({
                 </span>
               )}
             </div>
+
             <p className="compact-location">
               <FiMapPin size={10} />
               <span>{profile.area ? profile.area.split('/')[0].trim() : profile.city}</span>
               {profile.distanceKm ? ` • ${profile.distanceKm}km` : ""}
             </p>
+
+            {/* Quick Voice Note Pill */}
+            <div className="mt-1">
+              <VoiceIntroPlayer companion={profile} variant="compact" />
+            </div>
           </div>
         </div>
 
@@ -157,6 +164,10 @@ const ProfileCard = ({
             {profile.area || profile.city}
             {profile.distanceKm ? ` • ${profile.distanceKm} km away` : ""}
           </p>
+
+          <div className="mt-2">
+            <VoiceIntroPlayer companion={profile} variant="compact" />
+          </div>
         </div>
       </div>
 
@@ -178,10 +189,12 @@ const ProfileCard = ({
 
         <div className="profile-card-footer">
           <div className="profile-card-rate-row">
-            <span className="rate-label">Hourly Rate:</span>
-            <span className="rate-value">
-              ₹{profile.hourlyRate || 599}
-              <small style={{ fontSize: "0.75rem", fontWeight: 600 }}>/hr</small>
+            <div className="rate-price-group">
+              <span className="rate-amount">₹{profile.hourlyRate || 599}</span>
+              <span className="rate-unit">/ hr</span>
+            </div>
+            <span className="rate-trust-badge">
+              <FiCheckCircle size={11} className="text-success" /> Pay at meetup
             </span>
           </div>
 
@@ -193,10 +206,11 @@ const ProfileCard = ({
                   e.stopPropagation();
                   onLike && onLike(companionId);
                 }}
-                className={`btn-pill btn-pill-outline-danger ${profile.hasLiked ? "is-liked" : ""}`}
-                title="Send a Like"
+                className={`btn-card-like ${profile.hasLiked ? "is-liked" : ""}`}
+                title={profile.hasLiked ? "Liked" : "Like profile"}
+                aria-label="Like"
               >
-                <FiHeart className="me-1" /> {profile.hasLiked ? "Liked" : "Like"}
+                <FiHeart size={16} />
               </button>
 
               <button
@@ -205,9 +219,9 @@ const ProfileCard = ({
                   e.stopPropagation();
                   onOpenBookModal && onOpenBookModal(profile);
                 }}
-                className="btn-rent-now"
+                className="btn-card-book"
               >
-                <FiZap size={15} /> Rent {profile.firstName} (Book)
+                <FiZap size={14} /> Book Now
               </button>
             </div>
           </div>

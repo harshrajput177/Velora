@@ -28,6 +28,7 @@ import {
 } from "react-icons/fi";
 import { syncProfileToCompanions, getClientReviews } from "../../utils/mockStorage";
 import SubscriptionModal from "../../components/subscription/SubscriptionModal";
+import KycVerificationModal from "../../components/verification/KycVerificationModal";
 
 const DEFAULT_DP =
   "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=500";
@@ -66,6 +67,15 @@ const MyProfile = () => {
   const [confirmBox, setConfirmBox] = useState(null);
   const [toast, setToast] = useState(null);
   const [showSubModal, setShowSubModal] = useState(false);
+  const [showKycModal, setShowKycModal] = useState(false);
+  const [kycData, setKycData] = useState(() => {
+    try {
+      const stored = localStorage.getItem("velora_user_kyc");
+      return stored ? JSON.parse(stored) : null;
+    } catch (e) {
+      return null;
+    }
+  });
   const toastTimer = useRef(null);
 
   const currentDp = photos[0] || DEFAULT_DP;
@@ -317,6 +327,39 @@ const MyProfile = () => {
           </div>
         </div>
       </section>
+
+      {/* 18+ Government ID & KYC Status Banner */}
+      <div className={`vp-kyc-card ${kycData?.verified ? "is-verified" : "is-pending"}`}>
+        <div className="vp-kyc-icon-wrap">
+          <FiShield size={22} className={kycData?.verified ? "text-success" : "text-danger"} />
+        </div>
+        <div className="vp-kyc-body">
+          <div className="d-flex align-items-center gap-2">
+            <strong className="vp-kyc-title">
+              {kycData?.verified
+                ? `18+ Govt ID Verified (${kycData.docType || "Aadhaar / PAN"})`
+                : "18+ Govt ID Verification (Aadhaar / PAN)"}
+            </strong>
+            {kycData?.verified && (
+              <span className="badge rounded-pill bg-success-subtle text-success border border-success-subtle">
+                ✓ Verified Safe
+              </span>
+            )}
+          </div>
+          <p className="vp-kyc-sub">
+            {kycData?.verified
+              ? `ID: ${kycData.idNumberMasked} • Verified legal adult • Safe community member`
+              : "Verify your Aadhaar Card or PAN Card to unlock trusted bookings, instant meetups and safety rating."}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowKycModal(true)}
+          className={`vp-kyc-action-btn ${kycData?.verified ? "is-reverify" : "is-verify"}`}
+        >
+          {kycData?.verified ? "View ID Badge" : "Verify Aadhaar / PAN"}
+        </button>
+      </div>
 
       {/* ===== Tabs ===== */}
       <nav className="vp-tabs" role="tablist">
@@ -767,6 +810,14 @@ const MyProfile = () => {
         </div>
       )}
       <SubscriptionModal show={showSubModal} onHide={() => setShowSubModal(false)} />
+      <KycVerificationModal
+        show={showKycModal}
+        onHide={() => setShowKycModal(false)}
+        onVerified={(record) => {
+          setKycData(record);
+          showToast("🎉 18+ Government ID Verified Successfully!");
+        }}
+      />
     </div>
   );
 };

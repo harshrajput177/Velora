@@ -211,46 +211,73 @@
 .profile-card-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 6px;
   margin-bottom: 12px;
 }
 
 .tag-chip {
-  background: #FFF1F4;
-  color: #BE123C;
-  border: 1px solid #FCD4DD;
-  font-size: 0.7rem;
+  background: #F8F5F8;
+  color: #4A3E4E;
+  border: 1px solid #EAE3EB;
+  font-size: 0.72rem;
   font-weight: 600;
-  padding: 2px 8px;
+  padding: 3px 9px;
   border-radius: 999px;
   text-transform: capitalize;
+  transition: all 0.15s ease;
+}
+
+.tag-chip:hover {
+  background: #FFF1F4;
+  color: #BE123C;
+  border-color: #FCD4DD;
 }
 
 .profile-card-footer {
   border-top: 1px solid var(--border-light, #EFE6EC);
-  padding-top: 10px;
+  padding-top: 11px;
   margin-top: auto;
 }
 
 .profile-card-rate-row {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.rate-price-group {
+  display: flex;
   align-items: baseline;
-  margin-bottom: 10px;
+  gap: 3px;
 }
 
-.rate-label {
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: #6B5B72;
-  font-weight: 700;
-}
-
-.rate-value {
-  font-size: 1.15rem;
+.rate-amount {
+  font-size: 1.25rem;
   font-weight: 800;
   color: #BE123C;
+  letter-spacing: -0.3px;
+  line-height: 1;
+}
+
+.rate-unit {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #6B5B72;
+}
+
+.rate-trust-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #047857;
+  background: #ECFDF5;
+  border: 1px solid #A7F3D0;
+  padding: 3px 8px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  letter-spacing: 0.1px;
 }
 
 .profile-card-actions {
@@ -264,6 +291,55 @@
   align-items: center;
   gap: 8px;
   width: 100%;
+}
+
+.btn-card-like {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border-radius: 12px;
+  background: #FFF1F4;
+  border: 1px solid #FDA4AF;
+  color: #E11D48;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn-card-like:hover,
+.btn-card-like.is-liked {
+  background: #E11D48;
+  color: #ffffff;
+  border-color: #E11D48;
+  transform: scale(1.05);
+  box-shadow: 0 4px 12px rgba(225, 29, 72, 0.25);
+}
+
+.btn-card-book {
+  flex: 1;
+  height: 42px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #FF3366 0%, #E11D48 100%);
+  color: #ffffff !important;
+  font-weight: 700;
+  font-size: 0.88rem;
+  border: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-shadow: 0 3px 12px rgba(225, 29, 72, 0.25);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn-card-book:hover {
+  background: linear-gradient(135deg, #E11D48 0%, #BE123C 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(225, 29, 72, 0.35);
 }
 
 .profile-card-actions-unified .btn-pill-outline-danger {

@@ -809,6 +809,105 @@
   }
 }
 
+/* 18+ Govt ID & KYC Status Banner */
+.vp-kyc-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  margin: 18px 0;
+  transition: all 0.25s ease;
+}
+
+.vp-kyc-card.is-verified {
+  background: #F0FDF4;
+  border: 1px solid #BBF7D0;
+}
+
+.vp-kyc-card.is-pending {
+  background: #FFF1F4;
+  border: 1px solid #FDA4AF;
+}
+
+.vp-kyc-icon-wrap {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.vp-kyc-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.vp-kyc-title {
+  font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #140817;
+  display: block;
+}
+
+.vp-kyc-sub {
+  font-size: 0.78rem;
+  color: #6B5B72;
+  margin: 3px 0 0;
+  line-height: 1.35;
+}
+
+.vp-kyc-action-btn {
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.vp-kyc-action-btn.is-verify {
+  background: linear-gradient(135deg, #FF3366 0%, #E11D48 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(225, 29, 72, 0.25);
+}
+
+.vp-kyc-action-btn.is-verify:hover {
+  background: linear-gradient(135deg, #E11D48 0%, #BE123C 100%);
+  transform: translateY(-1px);
+}
+
+.vp-kyc-action-btn.is-reverify {
+  background: #ffffff;
+  border: 1px solid #86EFAC;
+  color: #15803D;
+}
+
+.vp-kyc-action-btn.is-reverify:hover {
+  background: #ECFDF5;
+}
+
+@media (max-width: 575px) {
+  .vp-kyc-card {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 12px 14px;
+    gap: 10px;
+  }
+  .vp-kyc-action-btn {
+    width: 100%;
+    text-align: center;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .vp-root * { animation: none !important; transition: none !important; }
 }

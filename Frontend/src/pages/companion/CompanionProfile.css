@@ -115,23 +115,40 @@
 /* ---------- layout ---------- */
 .cp-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-  gap: 22px;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 26px;
   align-items: start;
 }
 
-.cp-sticky { position: sticky; top: 84px; margin-bottom: 0; box-shadow: var(--shadow-md); }
+.cp-sticky {
+  position: sticky;
+  top: 90px;
+  margin-bottom: 0;
+  max-height: calc(100vh - 110px);
+  overflow-y: auto;
+  box-shadow: var(--shadow-md);
+}
+
+.cp-sticky::-webkit-scrollbar {
+  width: 4px;
+}
+.cp-sticky::-webkit-scrollbar-thumb {
+  background: rgba(225, 29, 72, 0.2);
+  border-radius: 99px;
+}
 
 /* ---------- hero ---------- */
 .cp-hero {
   position: relative;
   overflow: hidden;
-  aspect-ratio: 4 / 4.6;
+  aspect-ratio: 16 / 11;
+  max-height: 480px;
   background: #1a1622;
   box-shadow: var(--shadow-md);
+  border-radius: var(--r-lg);
 }
 
-.cp-hero-img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: zoom-in; }
+.cp-hero-img { width: 100%; height: 100%; object-fit: cover; object-position: center 25%; display: block; cursor: zoom-in; }
 
 .cp-hero-shade {
   position: absolute;
@@ -258,8 +275,12 @@
 }
 
 .cp-h2 { display: flex; align-items: center; gap: 8px; font-size: 1.12rem; font-weight: 800; margin: 0 0 4px; letter-spacing: -.01em; }
-.cp-h3 { font-size: .95rem; font-weight: 800; margin: 22px 0 10px; }
+.cp-h3 { font-size: .95rem; font-weight: 800; margin: 20px 0 10px; }
 .cp-sub { margin: 0; color: var(--muted); font-size: .86rem; line-height: 1.5; }
+
+.cp-voice-vip { margin-bottom: 18px; }
+.cp-about-card { margin-bottom: 18px; }
+.cp-compat-section { margin-bottom: 18px; }
 
 /* ---------- photo grid ---------- */
 .cp-moments-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
@@ -456,12 +477,15 @@
 @media (max-width: 991px) {
   .cp-root { padding: 10px 14px calc(85px + env(safe-area-inset-bottom, 8px)); }
 
-  /* single column, custom order: photo -> price/details -> gallery */
+  /* single column, custom order: photo -> price/details -> about -> voice -> compatibility -> gallery */
   .cp-layout { display: flex; flex-direction: column; gap: 0; }
   .cp-left { display: contents; }
   .cp-hero { order: 1; aspect-ratio: 5 / 6; max-height: 68vh; margin-bottom: 14px; touch-action: pan-y; }
   .cp-right { order: 2; }
-  .cp-gallery { order: 3; }
+  .cp-about-card { order: 3; }
+  .cp-voice-vip { order: 4; }
+  .cp-compat-section { order: 5; }
+  .cp-gallery { order: 6; }
   .cp-thumbs, .cp-stats { display: none; }
 
   .cp-card { margin-bottom: 14px; }
