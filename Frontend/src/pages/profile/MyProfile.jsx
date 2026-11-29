@@ -23,9 +23,11 @@ import {
   FiLock,
   FiShield,
   FiAlertCircle,
-  FiClock
+  FiClock,
+  FiShare2
 } from "react-icons/fi";
 import { syncProfileToCompanions, getClientReviews } from "../../utils/mockStorage";
+import SubscriptionModal from "../../components/subscription/SubscriptionModal";
 
 const DEFAULT_DP =
   "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=500";
@@ -63,6 +65,7 @@ const MyProfile = () => {
 
   const [confirmBox, setConfirmBox] = useState(null);
   const [toast, setToast] = useState(null);
+  const [showSubModal, setShowSubModal] = useState(false);
   const toastTimer = useRef(null);
 
   const currentDp = photos[0] || DEFAULT_DP;
@@ -185,6 +188,34 @@ const MyProfile = () => {
     }, 400);
   };
 
+  /* ---------------- Share profile link ---------------- */
+  const handleShareProfile = async () => {
+    const companionId = user?.id || profile?.userId || "comp-ananya-01";
+    const profileUrl = `${window.location.origin}/companion/${companionId}`;
+    const shareData = {
+      title: `${displayName} on Velora`,
+      text: `Connect with ${displayName} on Velora!`,
+      url: profileUrl
+    };
+
+    if (navigator.share && navigator.canShare && navigator.canShare(shareData)) {
+      try {
+        await navigator.share(shareData);
+        showToast("Profile shared!");
+        return;
+      } catch (err) {
+        if (err.name === "AbortError") return;
+      }
+    }
+
+    try {
+      await navigator.clipboard.writeText(profileUrl);
+      showToast("Profile link copied to clipboard!");
+    } catch {
+      showToast("Profile link: " + profileUrl);
+    }
+  };
+
   /* ---------------- Render ---------------- */
   return (
     <div className="vp-root">
@@ -211,16 +242,18 @@ const MyProfile = () => {
                 {displayName || "Your name"}
                 {(profile?.age || age) ? `, ${profile?.age || age}` : ""}
               </h1>
-              {user?.identityVerified && (
-                <span className="vp-chip vp-chip-green">
-                  <FiCheckCircle size={13} /> KYC verified
-                </span>
-              )}
-              {availableNow && (
-                <span className="vp-chip vp-chip-live">
-                  <span className="vp-dot" /> Available now
-                </span>
-              )}
+              <div className="vp-chips-row">
+                {user?.identityVerified && (
+                  <span className="vp-chip vp-chip-green">
+                    <FiCheckCircle size={13} /> KYC verified
+                  </span>
+                )}
+                {availableNow && (
+                  <span className="vp-chip vp-chip-live">
+                    <span className="vp-dot" /> Available now
+                  </span>
+                )}
+              </div>
             </div>
 
             <div className="vp-meta">
@@ -243,12 +276,14 @@ const MyProfile = () => {
             >
               <FiEdit3 size={15} /> Edit profile
             </button>
-            <Link
-              to={`/companion/${user?.id || profile?.userId || "comp-ananya-01"}`}
+            <button
+              type="button"
               className="vp-btn vp-btn-primary"
+              onClick={handleShareProfile}
+              title="Share profile link with clients and friends"
             >
-              <FiExternalLink size={15} /> Public view
-            </Link>
+              <FiShare2 size={15} /> Share profile
+            </button>
           </div>
         </div>
 
@@ -288,7 +323,7 @@ const MyProfile = () => {
         {[
           { id: "about", label: "About", icon: <FiShield size={16} /> },
           { id: "photos", label: "Photos", icon: <FiImage size={16} /> },
-          { id: "reviews", label: "Trust & Ratings (5.0 ★)", icon: <FiStar size={16} /> }
+          { id: "reviews", label: "Reviews", badge: "5.0 ★", icon: <FiStar size={16} /> }
         ].map((t) => (
           <button
             key={t.id}
@@ -298,7 +333,9 @@ const MyProfile = () => {
             className={`vp-tab ${tab === t.id ? "is-active" : ""}`}
             onClick={() => setTab(t.id)}
           >
-            {t.icon} {t.label}
+            {t.icon}
+            <span className="vp-tab-label">{t.label}</span>
+            {t.badge && <span className="vp-tab-badge">{t.badge}</span>}
           </button>
         ))}
       </nav>
@@ -499,6 +536,7 @@ const MyProfile = () => {
       {sheet && (
         <div className="vp-overlay" onClick={closeSheet}>
           <div className="vp-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="vp-sheet-handle" />
             <div className="vp-sheet-head">
               <h3>
                 {sheet === "dp" ? "Change profile picture" : "Add a photo"}
@@ -510,8 +548,10 @@ const MyProfile = () => {
 
             {sheet === "dp" && (
               <div className="vp-dp-preview">
-                <img src={currentDp} alt="Current" />
-                <span>Current picture</span>
+                <div className="vp-dp-img-ring">
+                  <img src={currentDp} alt="Current" />
+                </div>
+                <span className="vp-dp-preview-tag">Current photo</span>
               </div>
             )}
 
@@ -521,14 +561,14 @@ const MyProfile = () => {
                 className={source === "file" ? "is-active" : ""}
                 onClick={() => setSource("file")}
               >
-                <FiUpload size={15} /> Upload from device
+                <FiUpload size={15} /> Upload Photo
               </button>
               <button
                 type="button"
                 className={source === "url" ? "is-active" : ""}
                 onClick={() => setSource("url")}
               >
-                <FiLink size={15} /> Photo link
+                <FiLink size={15} /> Photo Link
               </button>
             </div>
 
@@ -537,7 +577,7 @@ const MyProfile = () => {
                 <span className="vp-drop-icon">
                   <FiImage size={24} />
                 </span>
-                <strong>Choose a photo from your device</strong>
+                <strong>Choose photo from device</strong>
                 <small>JPG, PNG or WebP</small>
                 <input
                   type="file"
@@ -574,6 +614,7 @@ const MyProfile = () => {
             onClick={(e) => e.stopPropagation()}
             onSubmit={handleSaveProfile}
           >
+            <div className="vp-sheet-handle" />
             <div className="vp-sheet-head">
               <h3>Edit profile</h3>
               <button type="button" className="vp-close" onClick={() => setEditOpen(false)} aria-label="Close">

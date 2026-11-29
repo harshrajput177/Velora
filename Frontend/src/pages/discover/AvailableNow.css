@@ -1,57 +1,453 @@
 /* =====================================================
-   VELORA AVAILABLE RIGHT NOW PAGE STYLES
+   VELORA AVAILABLE RIGHT NOW LUXURY PAGE STYLES
    File: Frontend/src/pages/discover/AvailableNow.css
    ===================================================== */
 
 .avail-page-container {
   max-width: 1380px;
   margin: 0 auto;
-  padding: 24px 16px 80px;
+  padding: 12px 12px 96px;
+}
+
+@media (min-width: 576px) {
+  .avail-page-container {
+    padding: 18px 18px 96px;
+  }
 }
 
 @media (min-width: 768px) {
   .avail-page-container {
-    padding: 32px 24px 80px;
+    padding: 28px 24px 96px;
   }
 }
 
+/* -----------------------------------------------------
+   TOAST NOTIFICATION
+   ----------------------------------------------------- */
+.avail-toast {
+  position: fixed;
+  bottom: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(20, 8, 23, 0.94);
+  color: #ffffff;
+  padding: 9px 18px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  z-index: 1060;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  animation: availToastSlideUp 0.25s ease-out;
+  white-space: nowrap;
+}
+
+@keyframes availToastSlideUp {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 14px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* -----------------------------------------------------
+   TOP BAR (BACK + LIVE STATUS)
+   ----------------------------------------------------- */
+.avail-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.avail-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #ffffff;
+  border: 1px solid var(--border-light, #EFE6EC);
+  color: #140817;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.avail-back-btn:hover {
+  background: #FDF4F6;
+  border-color: #FDA4AF;
+  color: #BE123C;
+}
+
+.avail-status-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.avail-live-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #ECFDF5;
+  border: 1px solid #A7F3D0;
+  color: #065F46;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.avail-pulse-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10B981;
+  display: inline-block;
+  animation: pulseDot 1.5s infinite;
+}
+
+.avail-live-text {
+  font-weight: 800;
+  letter-spacing: 0.3px;
+}
+
+.avail-eta-text {
+  color: #047857;
+  font-weight: 600;
+}
+
+.avail-counter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #FFF1F4;
+  border: 1px solid #FDA4AF;
+  color: #BE123C;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+/* -----------------------------------------------------
+   HERO HEADER
+   ----------------------------------------------------- */
 .avail-header-wrap {
   display: flex;
   align-items: center;
-  gap: 16px;
-  margin-bottom: 28px;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+@media (min-width: 768px) {
+  .avail-header-wrap {
+    gap: 16px;
+    margin-bottom: 22px;
+  }
 }
 
 .avail-zap-badge {
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
   background: linear-gradient(135deg, #FF3366 0%, #E11D48 100%);
   color: #FFFFFF;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 6px 18px rgba(225, 29, 72, 0.35);
+  box-shadow: 0 4px 14px rgba(225, 29, 72, 0.3);
+}
+
+@media (min-width: 768px) {
+  .avail-zap-badge {
+    width: 48px;
+    height: 48px;
+    border-radius: 15px;
+  }
 }
 
 .avail-title {
   font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
-  font-size: 1.8rem;
+  font-size: 1.35rem;
   font-weight: 800;
   color: #140817;
-  letter-spacing: -0.5px;
-  margin: 0 0 4px;
+  letter-spacing: -0.4px;
+  margin: 0 0 2px;
+  line-height: 1.25;
+}
+
+@media (min-width: 576px) {
+  .avail-title {
+    font-size: 1.6rem;
+  }
 }
 
 @media (min-width: 768px) {
   .avail-title {
-    font-size: 2.2rem;
+    font-size: 2rem;
   }
 }
 
 .avail-sub {
   color: #6B5B72;
-  font-size: 0.92rem;
+  font-size: 0.82rem;
+  line-height: 1.35;
   margin: 0;
+}
+
+@media (min-width: 768px) {
+  .avail-sub {
+    font-size: 0.92rem;
+  }
+}
+
+/* -----------------------------------------------------
+   GENDER SWITCHER TABS
+   ----------------------------------------------------- */
+.avail-tabs-container {
+  margin-bottom: 12px;
+}
+
+.avail-gender-tabs {
+  display: flex;
+  background: #F3EEF2;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid #EAE3E9;
+  max-width: 460px;
+}
+
+.avail-gender-tab {
+  flex: 1;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: #6B5B72;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.avail-gender-tab span {
+  font-size: 0.7rem;
+  opacity: 0.75;
+}
+
+.avail-gender-tab.is-active {
+  background: #E11D48;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(225, 29, 72, 0.25);
+}
+
+.avail-gender-tab.is-active span {
+  opacity: 0.9;
+}
+
+/* -----------------------------------------------------
+   LOCATION SCROLLABLE CHIPS ROW
+   ----------------------------------------------------- */
+.avail-location-row {
+  margin-bottom: 14px;
+  margin-left: -12px;
+  margin-right: -12px;
+  padding-left: 12px;
+  padding-right: 12px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.avail-location-row::-webkit-scrollbar {
+  display: none;
+}
+
+.avail-location-chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  min-width: 100%;
+}
+
+.avail-loc-chip {
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border-light, #EFE6EC);
+  background: #ffffff;
+  color: #6B5B72;
+  font-size: 0.75rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.avail-loc-chip:hover {
+  border-color: #FDA4AF;
+  color: #BE123C;
+}
+
+.avail-loc-chip.is-selected {
+  background: #FFF1F4;
+  border-color: #E11D48;
+  color: #BE123C;
+  font-weight: 700;
+}
+
+.avail-nearby-chip.is-selected {
+  background: #EFF6FF;
+  border-color: #3B82F6;
+  color: #1D4ED8;
+}
+
+/* -----------------------------------------------------
+   TOOLBAR (SORT + VIEW TOGGLE)
+   ----------------------------------------------------- */
+.avail-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding-top: 2px;
+}
+
+.avail-sort-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.avail-sort-icon {
+  position: absolute;
+  left: 10px;
+  color: #8C828D;
+  pointer-events: none;
+}
+
+.avail-sort-select {
+  padding: 6px 14px 6px 28px;
+  border-radius: 999px;
+  border: 1px solid var(--border-light, #EFE6EC);
+  background: #ffffff;
+  color: #231628;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.2s ease;
+  appearance: auto;
+}
+
+.avail-sort-select:focus {
+  border-color: #E11D48;
+}
+
+.avail-view-toggle {
+  display: flex;
+  align-items: center;
+  background: #F3EEF2;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid #EAE3E9;
+  gap: 2px;
+}
+
+.avail-view-btn {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: #6B5B72;
+  font-size: 0.74rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.avail-view-btn.is-active {
+  background: #ffffff;
+  color: #BE123C;
+  box-shadow: 0 1px 4px rgba(20, 8, 23, 0.08);
+}
+
+/* -----------------------------------------------------
+   EMPTY STATE BOX
+   ----------------------------------------------------- */
+.avail-empty-box {
+  background: #ffffff;
+  border: 1px dashed #E2D9E0;
+  border-radius: 18px;
+  padding: 40px 20px;
+  text-align: center;
+  margin: 20px 0;
+  box-shadow: 0 2px 8px rgba(20, 8, 23, 0.02);
+}
+
+.avail-empty-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #FFF1F4;
+  color: #E11D48;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 16px;
+}
+
+.avail-empty-title {
+  font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #140817;
+  margin-bottom: 6px;
+}
+
+.avail-empty-desc {
+  font-size: 0.84rem;
+  color: #6B5B72;
+  max-width: 440px;
+  margin: 0 auto 18px;
+  line-height: 1.45;
+}
+
+.avail-reset-btn {
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #FF3366 0%, #E11D48 100%);
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 8px rgba(225, 29, 72, 0.2);
+}
+
+.avail-reset-btn:hover {
+  background: linear-gradient(135deg, #E11D48 0%, #BE123C 100%);
+  transform: translateY(-1px);
 }

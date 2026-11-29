@@ -12,9 +12,9 @@ import "./BottomNavigation.css";
 const BottomNavigation = () => {
   const { pathname } = useLocation();
 
-  // Automatically hide bottom navigation on messages/chat interface
-  // so that the chat composer and send button are completely unobstructed
-  if (pathname.startsWith("/messages")) {
+  // Automatically hide bottom navigation on messages/chat and companion profile pages
+  // so that the booking bar & chat composer are completely unobstructed and clean
+  if (pathname.startsWith("/messages") || pathname.startsWith("/companion/")) {
     return null;
   }
 

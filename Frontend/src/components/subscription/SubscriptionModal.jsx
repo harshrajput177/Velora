@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
   FiX,
@@ -6,8 +6,7 @@ import {
   FiShield,
   FiZap,
   FiStar,
-  FiLock,
-  FiChevronRight
+  FiLock
 } from "react-icons/fi";
 import confetti from "canvas-confetti";
 import { getSubscription, saveSubscription } from "../../utils/mockStorage";
@@ -17,6 +16,7 @@ const PLANS = [
   {
     id: "silver-connect",
     name: "Silver Connect",
+    shortName: "Silver",
     price: 299,
     period: "month",
     periodLabel: "/ month",
@@ -37,6 +37,7 @@ const PLANS = [
   {
     id: "vip-gold",
     name: "VIP Gold Pass",
+    shortName: "VIP Gold",
     price: 499,
     period: "month",
     periodLabel: "/ month",
@@ -59,6 +60,7 @@ const PLANS = [
   {
     id: "diamond-club",
     name: "Diamond Elite",
+    shortName: "Diamond",
     price: 999,
     period: "3 months",
     periodLabel: "/ 3 months",
@@ -84,6 +86,10 @@ const SubscriptionModal = ({ show, onHide, onSubscribed }) => {
   const [selectedPlanId, setSelectedPlanId] = useState("vip-gold");
   const [processing, setProcessing] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
+  const [showAllPerks, setShowAllPerks] = useState(false);
+  const [dragY, setDragY] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const touchStartY = useRef(null);
 
   // Close on Escape and lock background scroll
   useEffect(() => {
@@ -105,7 +111,28 @@ const SubscriptionModal = ({ show, onHide, onSubscribed }) => {
   if (!show) return null;
 
   const handleSelectPlan = (planId) => {
+    if (planId !== selectedPlanId) setShowAllPerks(false);
     setSelectedPlanId(planId);
+  };
+
+  // Swipe-down-to-close for the mobile bottom sheet
+  const dragProps = {
+    onTouchStart: (e) => {
+      touchStartY.current = e.touches[0].clientY;
+      setDragging(true);
+    },
+    onTouchMove: (e) => {
+      if (touchStartY.current === null) return;
+      const dy = e.touches[0].clientY - touchStartY.current;
+      setDragY(dy > 0 ? dy : 0);
+    },
+    onTouchEnd: () => {
+      const shouldClose = dragY > 110;
+      touchStartY.current = null;
+      setDragging(false);
+      setDragY(0);
+      if (shouldClose && onHide) onHide();
+    }
   };
 
   const handleSubscribe = (e) => {
@@ -146,6 +173,13 @@ const SubscriptionModal = ({ show, onHide, onSubscribed }) => {
 
   const selectedPlanObj = PLANS.find((p) => p.id === selectedPlanId) || PLANS[1];
 
+  const onCardKey = (e, planId) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      handleSelectPlan(planId);
+    }
+  };
+
   // Render via React Portal directly into document.body to prevent parent container clipping
   return createPortal(
     <div className="vsub-overlay" onClick={onHide}>
@@ -155,12 +189,19 @@ const SubscriptionModal = ({ show, onHide, onSubscribed }) => {
         aria-modal="true"
         aria-labelledby="vsub-title-id"
         onClick={(e) => e.stopPropagation()}
+        style={
+          dragY > 0 || dragging
+            ? { transform: `translateY(${dragY}px)`, transition: dragging ? "none" : "transform 0.2s ease", animation: "none" }
+            : undefined
+        }
       >
         {/* Mobile Drag Pill */}
-        <div className="vsub-mobile-handle d-md-none" onClick={onHide} />
+        <div className="vsub-grab d-md-none" onClick={onHide} {...dragProps}>
+          <span className="vsub-mobile-handle" />
+        </div>
 
-        {/* Header - Sleek & Compact */}
-        <header className="vsub-header">
+        {/* Header */}
+        <header className="vsub-header" {...dragProps}>
           <div className="vsub-header-content">
             <div className="vsub-badge-pill">
               <FiStar size={11} className="vsub-star-icon" />
@@ -190,88 +231,110 @@ const SubscriptionModal = ({ show, onHide, onSubscribed }) => {
             </div>
           )}
 
-          {/* Compact Trust Strip - Takes minimal vertical space */}
+          {/* Pay in-hand highlight */}
           <div className="vsub-quick-trust">
             <div className="vsub-trust-chip">
               <span className="vsub-trust-icon">🤝</span>
               <span className="vsub-trust-txt">
-                <strong>Pay In-Hand:</strong> Rental fees paid directly to companion (Cash/UPI) at meetup. ₹0 platform booking fees.
+                <strong>Pay In-Hand:</strong>{" "}
+                <span className="d-none d-md-inline">Rental fees paid directly to companion (Cash/UPI) at meetup. ₹0 platform booking fees.</span>
+                <span className="d-md-none">pay your companion directly at meetup. ₹0 platform fees.</span>
               </span>
             </div>
           </div>
 
           {/* =========================================================
-              MOBILE PLAN SELECTOR: 3 Side-by-Side Interactive Tiles
-              Allows mobile users to see all 3 options without scrolling!
+              MOBILE: stacked radio cards, selected plan expands
               ========================================================= */}
-          <div className="vsub-mobile-selector-section d-md-none">
-            <div className="vsub-mobile-tiles-grid">
+          <div className="vsub-m-section d-md-none">
+            <p className="vsub-m-heading">Choose your plan</p>
+
+            <div className="vsub-m-list" role="radiogroup" aria-label="Membership plans">
               {PLANS.map((plan) => {
                 const isSelected = selectedPlanId === plan.id;
                 const isCurrent = currentSub?.planId === plan.id && currentSub?.status === "ACTIVE";
+                const isQuarterly = plan.period === "3 months";
+                const monthly = isQuarterly ? Math.round(plan.price / 3) : plan.price;
+                const visibleFeats = showAllPerks ? plan.features : plan.features.slice(0, 4);
+                const hiddenCount = plan.features.length - 4;
 
                 return (
-                  <button
+                  <div
                     key={plan.id}
-                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    tabIndex={0}
                     onClick={() => handleSelectPlan(plan.id)}
-                    className={`vsub-mobile-tile ${isSelected ? "is-selected" : ""} ${
+                    onKeyDown={(e) => onCardKey(e, plan.id)}
+                    className={`vsub-m-card ${isSelected ? "is-selected" : ""} ${
                       plan.popular ? "is-popular" : ""
                     }`}
                   >
                     {plan.badge && (
-                      <span className={`vsub-mobile-tile-badge ${plan.popular ? "badge-popular" : ""}`}>
+                      <span className={`vsub-m-ribbon ${plan.popular ? "ribbon-popular" : ""} ${
+                        plan.savings ? "ribbon-save" : ""
+                      }`}>
                         {plan.badge}
                       </span>
                     )}
 
-                    <span className="vsub-m-name">{plan.name.replace(" Connect", "").replace(" Pass", "").replace(" Elite", "")}</span>
-                    
-                    <div className="vsub-m-price-wrap">
-                      <span className="vsub-m-currency">₹</span>
-                      <span className="vsub-m-price">{plan.price}</span>
+                    <div className="vsub-m-top">
+                      <span className={`vsub-m-radio ${isSelected ? "is-checked" : ""}`} aria-hidden="true">
+                        {isSelected && <FiCheck size={13} />}
+                      </span>
+
+                      <div className="vsub-m-info">
+                        <div className="vsub-m-name-row">
+                          <span className="vsub-m-plan-name">{plan.name}</span>
+                          {isCurrent && <span className="vsub-m-active-tag">Active</span>}
+                        </div>
+                        <span className="vsub-m-tagline">{plan.tagline}</span>
+                      </div>
+
+                      <div className="vsub-m-price-col">
+                        <span className="vsub-m-price">₹{monthly}</span>
+                        <span className="vsub-m-per">/ month</span>
+                      </div>
                     </div>
 
-                    <span className="vsub-m-period">
-                      {plan.period === "3 months" ? "3 mos (₹333/mo)" : "/ month"}
-                    </span>
-
-                    <div className={`vsub-m-radio ${isSelected ? "is-checked" : ""}`}>
-                      {isSelected ? <FiCheck size={11} /> : null}
-                    </div>
-
-                    {isCurrent && (
-                      <span className="vsub-m-active-tag">Active</span>
+                    {isQuarterly && (
+                      <p className="vsub-m-billed">
+                        Billed ₹{plan.price} every 3 months
+                      </p>
                     )}
-                  </button>
+
+                    {isSelected && (
+                      <div className="vsub-m-feats-wrap">
+                        <ul className="vsub-m-feats">
+                          {visibleFeats.map((feat, idx) => (
+                            <li key={idx}>
+                              <span className="vsub-m-feat-icon"><FiCheck size={10} /></span>
+                              <span>{feat}</span>
+                            </li>
+                          ))}
+                        </ul>
+                        {hiddenCount > 0 && (
+                          <button
+                            type="button"
+                            className="vsub-m-more"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setShowAllPerks((v) => !v);
+                            }}
+                          >
+                            {showAllPerks ? "Show fewer benefits" : `+ ${hiddenCount} more benefits`}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 );
               })}
-            </div>
-
-            {/* Mobile Perks Showcase for Currently Selected Plan */}
-            <div className="vsub-mobile-perks-card">
-              <div className="vsub-m-perks-head">
-                <span className="vsub-m-perks-title">
-                  ✨ What's unlocked with <strong>{selectedPlanObj.name}</strong>:
-                </span>
-                {selectedPlanObj.savings && (
-                  <span className="vsub-m-savings-pill">{selectedPlanObj.savings}</span>
-                )}
-              </div>
-              <ul className="vsub-m-perks-list">
-                {selectedPlanObj.features.map((feat, idx) => (
-                  <li key={idx}>
-                    <FiCheck size={13} className="vsub-m-perk-check" />
-                    <span>{feat}</span>
-                  </li>
-                ))}
-              </ul>
             </div>
           </div>
 
           {/* =========================================================
-              DESKTOP VIEW: Full 3-Column Luxury Cards Grid
-              Shown on tablets & desktops (>=768px)
+              DESKTOP VIEW: Full 3-Column Cards Grid (>=768px)
               ========================================================= */}
           <div className="vsub-plans-grid d-none d-md-grid">
             {PLANS.map((plan) => {
@@ -335,21 +398,21 @@ const SubscriptionModal = ({ show, onHide, onSubscribed }) => {
           {/* Trust Guarantees Row */}
           <div className="vsub-trust-row">
             <div className="vsub-trust-item">
-              <FiShield size={14} className="text-danger" />
+              <FiShield size={14} className="vsub-trust-ico" />
               <span>100% Verified Companions</span>
             </div>
             <div className="vsub-trust-item">
-              <FiZap size={14} className="text-danger" />
+              <FiZap size={14} className="vsub-trust-ico" />
               <span>Zero Booking Commissions</span>
             </div>
             <div className="vsub-trust-item">
-              <FiLock size={14} className="text-danger" />
+              <FiLock size={14} className="vsub-trust-ico" />
               <span>Cancel Anytime with 1-Click</span>
             </div>
           </div>
         </div>
 
-        {/* Footer - Optimized for 1-Tap Mobile Conversion */}
+        {/* Footer */}
         <footer className="vsub-footer">
           <div className="vsub-footer-summary d-none d-md-block">
             <span className="vsub-footer-label">Selected Membership:</span>
@@ -357,6 +420,21 @@ const SubscriptionModal = ({ show, onHide, onSubscribed }) => {
               {selectedPlanObj.name} (₹{selectedPlanObj.price} / {selectedPlanObj.period})
             </strong>
           </div>
+
+          {/* Mobile summary line */}
+          <div className="vsub-m-summary d-md-none">
+            <div className="vsub-m-sum-left">
+              <span className="vsub-m-sum-label">Total today</span>
+              <span className="vsub-m-sum-total">₹{selectedPlanObj.price}</span>
+            </div>
+            <div className="vsub-m-sum-right">
+              <span className="vsub-m-sum-plan">
+                {selectedPlanObj.shortName} · {selectedPlanObj.period === "3 months" ? "Every 3 months" : "Monthly"}
+              </span>
+              <span className="vsub-m-sum-note">Cancel anytime</span>
+            </div>
+          </div>
+
           <div className="vsub-footer-actions">
             <button type="button" onClick={onHide} className="vsub-btn-cancel d-none d-md-inline-flex">
               Close
@@ -376,6 +454,7 @@ const SubscriptionModal = ({ show, onHide, onSubscribed }) => {
               )}
             </button>
           </div>
+
           <div className="vsub-footer-security d-md-none">
             <FiLock size={11} /> 100% Secure • Instant Access • Pay companion in-hand
           </div>

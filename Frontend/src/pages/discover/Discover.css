@@ -156,3 +156,62 @@
   background: #E11D48;
   transform: translateY(-1px);
 }
+
+.btn-quick-avail {
+  background: #FFF1F4 !important;
+  color: #BE123C !important;
+  border-color: #FDA4AF !important;
+}
+
+.btn-quick-avail:hover {
+  background: #E11D48 !important;
+  color: #FFFFFF !important;
+}
+
+.discover-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  padding: 0 4px;
+}
+
+.discover-count-text {
+  font-size: 0.82rem;
+  color: #6B5B72;
+}
+
+.discover-count-text strong {
+  color: #140817;
+}
+
+.discover-view-toggle {
+  display: flex;
+  align-items: center;
+  background: #F3EEF2;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid #EAE3E9;
+  gap: 2px;
+}
+
+.view-toggle-btn {
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: #6B5B72;
+  font-size: 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.view-toggle-btn.is-active {
+  background: #FFFFFF;
+  color: #BE123C;
+  box-shadow: 0 1px 4px rgba(20, 8, 23, 0.08);
+}
+

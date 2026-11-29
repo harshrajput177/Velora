@@ -54,6 +54,9 @@ const AppLayout = () => {
   // The chat page behaves like a mobile app screen: it fills exactly the space
   // between the header and the bottom navigation, and the page itself never scrolls.
   const isChat = pathname.startsWith("/messages");
+  // On companion profile, hide bottom navigation so the sticky booking bar sits flush at bottom
+  const isCompanionProfile = pathname.startsWith("/companion/");
+  const hideBottomNav = isChat || isCompanionProfile;
 
   const headerWrapRef = useRef(null);
   const navWrapRef = useRef(null);
@@ -154,13 +157,13 @@ const AppLayout = () => {
 
       <main
         ref={mainRef}
-        className={`flex-grow-1 ${isChat ? "is-chat-main" : "pb-5 pb-lg-0"}`}
+        className={`flex-grow-1 ${isChat ? "is-chat-main" : hideBottomNav ? "pb-0" : "pb-5 pb-lg-0"}`}
         style={isChat && chatHeight ? { height: chatHeight } : undefined}
       >
         <Outlet />
       </main>
 
-      {!isChat && (
+      {!hideBottomNav && (
         <div ref={navWrapRef} style={{ display: "contents" }}>
           <BottomNavigation />
         </div>

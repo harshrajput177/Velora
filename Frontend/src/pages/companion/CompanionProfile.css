@@ -454,7 +454,7 @@
    TABLET + MOBILE  (<= 991px)
    ===================================================== */
 @media (max-width: 991px) {
-  .cp-root { padding: 10px 14px 160px; }
+  .cp-root { padding: 10px 14px calc(85px + env(safe-area-inset-bottom, 8px)); }
 
   /* single column, custom order: photo -> price/details -> gallery */
   .cp-layout { display: flex; flex-direction: column; gap: 0; }
@@ -498,40 +498,59 @@
   .cp-bio.is-clamped { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
   .cp-readmore { display: inline-block; margin-top: 4px; padding: 8px 0; border: 0; background: none; color: var(--rose-dark); font-weight: 700; font-size: .85rem; }
 
-  /* sticky booking bar, sits above the app bottom nav */
+  /* sticky booking bar, sits cleanly flush at the bottom of the screen */
   .cp-mobilebar {
     position: fixed;
     left: 0;
     right: 0;
-    bottom: calc(60px + env(safe-area-inset-bottom, 0px));
-    z-index: 1030;
+    bottom: 0;
+    z-index: 1040;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 10px 14px;
-    background: rgba(255, 255, 255, .97);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 8px));
+    background: rgba(255, 255, 255, .98);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
     border-top: 1px solid var(--line);
-    box-shadow: 0 -6px 20px rgba(23, 20, 31, .07);
+    box-shadow: 0 -4px 20px rgba(23, 20, 31, .08);
   }
   .cp-mobilebar-price span { display: block; font-size: .7rem; color: var(--muted); font-weight: 600; }
-  .cp-mobilebar-price strong { font-size: 1.2rem; font-weight: 800; color: var(--rose); line-height: 1.1; }
+  .cp-mobilebar-price strong { font-size: 1.25rem; font-weight: 800; color: var(--rose); line-height: 1.1; }
   .cp-mobilebar-price small { font-size: .75rem; color: var(--muted); font-weight: 600; }
-  .cp-mobilebar-actions { display: flex; gap: 8px; flex: 1; justify-content: flex-end; min-width: 0; }
+  .cp-mobilebar-actions { display: flex; gap: 10px; flex: 1; justify-content: flex-end; min-width: 0; }
   .cp-mobilebar-actions .cp-btn { min-height: 48px; }
-  .cp-mobilebar-actions .cp-btn-primary { flex: 1; max-width: 240px; font-size: .95rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
-  .cp-btn-chat { width: 48px; padding: 0; flex: none; }
+  .cp-mobilebar-actions .cp-btn-primary {
+    flex: 1;
+    max-width: 250px;
+    font-size: .95rem;
+    font-weight: 800;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background: linear-gradient(135deg, #FF3366 0%, #E11D48 100%);
+    box-shadow: 0 4px 14px rgba(225, 29, 72, .35);
+    border-radius: 9999px;
+  }
+  .cp-btn-chat {
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    flex: none;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
 
-  .cp-toast { bottom: calc(148px + env(safe-area-inset-bottom, 0px)); }
+  .cp-toast { bottom: calc(85px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* =====================================================
    PHONES  (<= 575px)
    ===================================================== */
 @media (max-width: 575px) {
-  .cp-root { padding: 8px 12px 160px; }
+  .cp-root { padding: 8px 12px calc(85px + env(safe-area-inset-bottom, 8px)); }
   .cp-pad { padding: 18px; }
 
   /* top bar: Back + icon-only Like / Share */

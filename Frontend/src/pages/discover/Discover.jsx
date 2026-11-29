@@ -6,7 +6,7 @@ import { INITIAL_COMPANIONS } from "../../constants/initialCompanions";
 import { addMatch } from "../../utils/mockStorage";
 import { useAuth } from "../../context/AuthContext";
 import confetti from "canvas-confetti";
-import { FiCheckCircle } from "react-icons/fi";
+import { FiCheckCircle, FiZap, FiGrid, FiList } from "react-icons/fi";
 import "./Discover.css";
 
 const Discover = () => {
@@ -17,6 +17,7 @@ const Discover = () => {
   const [gender, setGender] = useState(searchParams.get("gender") || "ALL");
   const [activity, setActivity] = useState(searchParams.get("activity") || "all");
   const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [viewMode, setViewMode] = useState("grid"); // "grid" | "list"
   const [bookCompanion, setBookCompanion] = useState(null);
   const [loading, setLoading] = useState(false);
 
@@ -88,6 +89,41 @@ const Discover = () => {
           >
             <FiCheckCircle size={14} /> 18+ Verified Only
           </button>
+
+          <button
+            type="button"
+            onClick={() => navigate("/available-now")}
+            className="btn-filter-pill btn-quick-avail"
+            title="View companions available right now"
+          >
+            <FiZap size={14} /> Available Now
+          </button>
+        </div>
+      </div>
+
+      {/* View Switcher Sub-bar */}
+      <div className="discover-subbar">
+        <span className="discover-count-text">
+          Showing <strong>{profiles.length}</strong> companions
+        </span>
+
+        <div className="discover-view-toggle">
+          <button
+            type="button"
+            className={`view-toggle-btn ${viewMode === "grid" ? "is-active" : ""}`}
+            onClick={() => setViewMode("grid")}
+            title="Compact Grid View (2 per row on mobile)"
+          >
+            <FiGrid size={15} />
+          </button>
+          <button
+            type="button"
+            className={`view-toggle-btn ${viewMode === "list" ? "is-active" : ""}`}
+            onClick={() => setViewMode("list")}
+            title="Feed Card View"
+          >
+            <FiList size={16} />
+          </button>
         </div>
       </div>
 
@@ -110,11 +146,15 @@ const Discover = () => {
           </button>
         </div>
       ) : (
-        <div className="row g-3 g-md-4">
+        <div className={viewMode === "grid" ? "row g-2 g-sm-3 g-md-4" : "row g-3 g-md-4"}>
           {profiles.map(p => (
-            <div key={p.userId || p.id} className="col-12 col-sm-6 col-lg-4 col-xl-3">
+            <div
+              key={p.userId || p.id}
+              className={viewMode === "grid" ? "col-6 col-sm-6 col-lg-4 col-xl-3" : "col-12 col-sm-6 col-lg-4 col-xl-3"}
+            >
               <ProfileCard
                 profile={p}
+                variant={viewMode === "grid" ? "compact" : "default"}
                 onLike={handleLike}
                 onOpenDateModal={partner => {
                   if (!isAuthenticated) return navigate("/login");

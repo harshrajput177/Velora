@@ -249,9 +249,9 @@ const Home = () => {
       : "All Verified Companions";
 
   const genderTabs = [
-    ["ALL", "All", FiUsers],
-    ["FEMALE", "Girlfriend (GF)", FiHeart],
-    ["MALE", "Boyfriend (BF)", FaUserTie]
+    ["ALL", "All", null, FiUsers],
+    ["FEMALE", "Girlfriend", "GF", FiHeart],
+    ["MALE", "Boyfriend", "BF", FaUserTie]
   ];
 
   return (
@@ -319,7 +319,7 @@ const Home = () => {
                 </select>
               </div>
 
-              <div className="rg-field">
+              <div className="rg-field rg-field-wide">
                 <label htmlFor="rg-occ">
                   <FiCalendar size={13} /> Occasion
                 </label>
@@ -350,6 +350,22 @@ const Home = () => {
                 </button>
               </div>
             )}
+
+            {/* Proof stats */}
+            <div className="rg-stats">
+              <div className="rg-stat">
+                <b>4.98★</b>
+                <span>Avg rating</span>
+              </div>
+              <div className="rg-stat">
+                <b>1,240+</b>
+                <span>Verified bookings</span>
+              </div>
+              <div className="rg-stat">
+                <b>25 min</b>
+                <span>Avg arrival</span>
+              </div>
+            </div>
           </div>
 
           {/* Photo Collage */}
@@ -437,7 +453,7 @@ const Home = () => {
       <section className="rg-sec" id="rg-companions">
         <div className="rg-wrap">
           <Reveal className="rg-head">
-            <div>
+            <div className="rg-head-info">
               <span className="rg-head-badge"><FiCheckCircle size={13} /> Verified Companions</span>
               <h2>
                 <span className="h-ic"><HeadingIcon size={26} /></span>
@@ -448,7 +464,7 @@ const Home = () => {
 
             {/* Gender Switcher */}
             <div className="rg-tabs" role="tablist" aria-label="Companion type">
-              {genderTabs.map(([val, label, TabIcon]) => (
+              {genderTabs.map(([val, label, badge, TabIcon]) => (
                 <button
                   key={val}
                   type="button"
@@ -457,42 +473,50 @@ const Home = () => {
                   className={`rg-tab ${selectedGender === val ? "on" : ""}`}
                   onClick={() => setSelectedGender(val)}
                 >
-                  <TabIcon size={14} /> {label}
+                  <TabIcon size={14} className="rg-tab-icon" />
+                  <span className="rg-tab-label">{label}</span>
+                  {badge && <span className="rg-tab-badge">({badge})</span>}
                 </button>
               ))}
             </div>
           </Reveal>
 
           {/* Location & Quick Filter Chips */}
-          <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
-            <div className="rg-chips">
-              {areas.map((a) => (
-                <button
-                  key={a}
-                  type="button"
-                  className={`rg-chip ${selectedArea === a ? "on" : ""}`}
-                  onClick={() => setSelectedArea(a)}
-                >
-                  <FiMapPin size={13} /> {a === "ALL" ? "All Delhi NCR" : a}
-                </button>
-              ))}
+          <div className="rg-filters">
+            <div className="rg-chips-wrap">
+              <div className="rg-chips">
+                {areas.map((a) => (
+                  <button
+                    key={a}
+                    type="button"
+                    className={`rg-chip ${selectedArea === a ? "on" : ""}`}
+                    onClick={() => setSelectedArea(a)}
+                  >
+                    <FiMapPin size={13} />
+                    <span>{a === "ALL" ? "All Delhi NCR" : a}</span>
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* Quick Status Filters */}
-            <div className="d-flex gap-2">
+            <div className="rg-quick">
               <button
                 type="button"
-                className={`rg-chip ${quickFilter === "AVAILABLE" ? "on" : ""}`}
+                className={`rg-chip rg-quick-chip ${quickFilter === "AVAILABLE" ? "on active-available" : ""}`}
                 onClick={() => setQuickFilter((f) => (f === "AVAILABLE" ? "ALL" : "AVAILABLE"))}
               >
-                <FiActivity size={13} /> Available Now
+                <span className="rg-quick-dot" />
+                <FiActivity size={13} />
+                <span>Available Now</span>
               </button>
               <button
                 type="button"
-                className={`rg-chip ${quickFilter === "RATED" ? "on" : ""}`}
+                className={`rg-chip rg-quick-chip ${quickFilter === "RATED" ? "on active-rated" : ""}`}
                 onClick={() => setQuickFilter((f) => (f === "RATED" ? "ALL" : "RATED"))}
               >
-                <FiStar size={13} /> Top 4.95+
+                <FiStar size={13} />
+                <span>Top 4.95+</span>
               </button>
             </div>
           </div>

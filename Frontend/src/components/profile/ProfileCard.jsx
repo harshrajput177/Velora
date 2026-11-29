@@ -1,9 +1,16 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
-import { FiCheckCircle, FiMapPin, FiStar, FiCalendar, FiHeart, FiZap, FiEye } from "react-icons/fi";
+import { FiCheckCircle, FiMapPin, FiStar, FiHeart, FiZap, FiEye } from "react-icons/fi";
 import "./ProfileCard.css";
 
-const ProfileCard = ({ profile, onLike, onOpenDateModal, onOpenBookModal }) => {
+const ProfileCard = ({
+  profile,
+  onLike,
+  onOpenDateModal,
+  onOpenBookModal,
+  variant = "default", // "default" | "compact" | "feed"
+  className = "",
+}) => {
   const navigate = useNavigate();
   const isFemale = profile.gender === "FEMALE";
   const companionId = profile.userId || profile.id;
@@ -14,9 +21,97 @@ const ProfileCard = ({ profile, onLike, onOpenDateModal, onOpenBookModal }) => {
     navigate(`/companion/${companionId}`);
   };
 
+  /* =====================================================
+     COMPACT CARD VARIANT (2-COLUMN MOBILE & APP GRID)
+     ===================================================== */
+  if (variant === "compact") {
+    return (
+      <div
+        className={`profile-card profile-card-compact ${className}`}
+        onClick={handleCardClick}
+      >
+        <div className="compact-media">
+          <img
+            src={profile.photos?.[0] || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600"}
+            alt={profile.firstName}
+            className="compact-img"
+            loading="lazy"
+          />
+
+          {/* Top Badges */}
+          <div className="compact-badges-top">
+            {profile.availableNow && (
+              <span className="compact-pill-live">
+                <span className="pulse-dot-mini" /> 20m
+              </span>
+            )}
+            <span className="compact-pill-gender">
+              {isFemale ? "💖 GF" : "👔 BF"}
+            </span>
+          </div>
+
+          {/* Like Heart Button */}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onLike && onLike(companionId);
+            }}
+            className={`compact-like-btn ${profile.hasLiked ? "is-liked" : ""}`}
+            title="Send a Like"
+            aria-label="Like"
+          >
+            <FiHeart size={14} />
+          </button>
+
+          {/* Bottom Gradient Overlay */}
+          <div className="compact-overlay">
+            <div className="compact-name-row">
+              <h5 className="compact-name">
+                {profile.firstName}, {profile.age}
+              </h5>
+              {profile.rating && (
+                <span className="compact-rating">
+                  <FiStar size={11} className="compact-star-icon" /> {profile.rating}
+                </span>
+              )}
+            </div>
+            <p className="compact-location">
+              <FiMapPin size={10} />
+              <span>{profile.area ? profile.area.split('/')[0].trim() : profile.city}</span>
+              {profile.distanceKm ? ` • ${profile.distanceKm}km` : ""}
+            </p>
+          </div>
+        </div>
+
+        {/* Compact Footer */}
+        <div className="compact-footer">
+          <div className="compact-rate-wrap">
+            <span className="compact-rate-val">₹{profile.hourlyRate || 599}</span>
+            <span className="compact-rate-unit">/hr</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenBookModal && onOpenBookModal(profile);
+            }}
+            className="compact-book-btn"
+          >
+            <FiZap size={12} /> Rent
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  /* =====================================================
+     STANDARD / FEED CARD VARIANT
+     ===================================================== */
   return (
     <div
-      className="profile-card position-relative"
+      className={`profile-card position-relative ${className}`}
       onClick={handleCardClick}
       style={{ cursor: "pointer" }}
     >
@@ -26,6 +121,7 @@ const ProfileCard = ({ profile, onLike, onOpenDateModal, onOpenBookModal }) => {
           src={profile.photos?.[0] || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600"}
           alt={profile.firstName}
           className="profile-card-img"
+          loading="lazy"
         />
 
         {/* Top Badges */}
@@ -90,12 +186,12 @@ const ProfileCard = ({ profile, onLike, onOpenDateModal, onOpenBookModal }) => {
           </div>
 
           <div className="profile-card-actions">
-            <div className="profile-card-actions-row">
+            <div className="profile-card-actions-unified">
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onLike && onLike(profile.userId);
+                  onLike && onLike(companionId);
                 }}
                 className={`btn-pill btn-pill-outline-danger ${profile.hasLiked ? "is-liked" : ""}`}
                 title="Send a Like"
@@ -107,25 +203,13 @@ const ProfileCard = ({ profile, onLike, onOpenDateModal, onOpenBookModal }) => {
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  navigate(`/companion/${companionId}`);
+                  onOpenBookModal && onOpenBookModal(profile);
                 }}
-                className="btn-pill btn-pill-outline-dark"
-                title="View Full Profile Details"
+                className="btn-rent-now"
               >
-                <FiEye className="me-1" /> View Details
+                <FiZap size={15} /> Rent {profile.firstName} (Book)
               </button>
             </div>
-
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onOpenBookModal && onOpenBookModal(profile);
-              }}
-              className="btn-rent-now"
-            >
-              <FiZap size={15} /> Rent {profile.firstName} (Book)
-            </button>
           </div>
         </div>
       </div>

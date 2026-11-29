@@ -52,8 +52,13 @@ const MyBookings = () => {
   const [cancelTarget, setCancelTarget] = useState(null);
   const [ratingTarget, setRatingTarget] = useState(null);
   const [toast, setToast] = useState("");
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const loadBookings = () => setBookings(getBookings());
+  const loadBookings = () => {
+    setIsRefreshing(true);
+    setBookings(getBookings());
+    setTimeout(() => setIsRefreshing(false), 500);
+  };
 
   useEffect(() => {
     loadBookings();
@@ -95,7 +100,7 @@ const MyBookings = () => {
         durationMinutes: (booking.durationHours || 2) * 60
       });
     } catch (err) {
-      // continue to Safety Center even if the session could not start automatically
+      // continue to Safety Center even if session could not start automatically
     }
     navigate("/safety");
   };
@@ -106,15 +111,32 @@ const MyBookings = () => {
     <div className="mb-page">
       {/* Header */}
       <header className="mb-header">
-        <div>
-          <h1 className="mb-title">My bookings</h1>
+        <div className="mb-header-title-wrap">
+          <div className="mb-header-top-row">
+            <h1 className="mb-title">My bookings</h1>
+            <div className="mb-header-quick-actions">
+              <button
+                type="button"
+                onClick={loadBookings}
+                className={`mb-btn-refresh ${isRefreshing ? "is-spinning" : ""}`}
+                title="Refresh bookings"
+                aria-label="Refresh bookings"
+              >
+                <FiRefreshCw size={15} />
+              </button>
+              <Link to="/discover" className="mb-btn-book-top">
+                <FiPlus size={15} /> Book
+              </Link>
+            </div>
+          </div>
           <p className="mb-sub">
-            Track your upcoming companion outings, scheduled meetups and SafeTrack™ safety in one place.
+            Track your companion outings, scheduled meetups and SafeTrack™ safety in one place.
           </p>
         </div>
-        <div className="mb-header-actions">
+
+        <div className="mb-header-actions d-none d-md-flex">
           <button type="button" onClick={loadBookings} className="mb-btn mb-btn-ghost">
-            <FiRefreshCw size={14} /> Refresh
+            <FiRefreshCw size={14} className={isRefreshing ? "is-spinning" : ""} /> Refresh
           </button>
           <Link to="/discover" className="mb-btn mb-btn-primary">
             <FiPlus size={16} /> Book a companion
@@ -122,39 +144,57 @@ const MyBookings = () => {
         </div>
       </header>
 
-      {/* Summary */}
+      {/* Summary Stats Row */}
       <section className="mb-stats" aria-label="Booking summary">
-        <div className="mb-stat">
-          <span className="mb-stat-label">Upcoming</span>
-          <span className="mb-stat-value">{counts.CONFIRMED}</span>
+        <div className="mb-stat mb-stat-upcoming">
+          <div className="mb-stat-icon-wrap is-confirmed">
+            <FiCalendar size={15} />
+          </div>
+          <div className="mb-stat-body">
+            <span className="mb-stat-value">{counts.CONFIRMED}</span>
+            <span className="mb-stat-label">Upcoming</span>
+          </div>
         </div>
-        <div className="mb-stat">
-          <span className="mb-stat-label">Completed</span>
-          <span className="mb-stat-value">{counts.COMPLETED}</span>
+
+        <div className="mb-stat mb-stat-completed">
+          <div className="mb-stat-icon-wrap is-completed">
+            <FiCheckCircle size={15} />
+          </div>
+          <div className="mb-stat-body">
+            <span className="mb-stat-value">{counts.COMPLETED}</span>
+            <span className="mb-stat-label">Completed</span>
+          </div>
         </div>
+
         <div className="mb-stat mb-stat-accent">
-          <span className="mb-stat-label">Estimated Rental</span>
-          <span className="mb-stat-value">{formatINR(escrowHeld)}</span>
-          <span className="mb-stat-note">Pay in hand directly to companion</span>
+          <div className="mb-stat-icon-wrap is-rental">
+            <span className="mb-currency-symbol">₹</span>
+          </div>
+          <div className="mb-stat-body">
+            <span className="mb-stat-value">{formatINR(escrowHeld)}</span>
+            <span className="mb-stat-label">Est. Rental</span>
+          </div>
         </div>
       </section>
 
       {/* Tabs */}
-      <nav className="mb-tabs" role="tablist" aria-label="Filter bookings">
-        {TABS.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={filter === tab.id}
-            onClick={() => setFilter(tab.id)}
-            className={`mb-tab ${filter === tab.id ? "is-active" : ""}`}
-          >
-            {tab.label}
-            <span className="mb-tab-count">{counts[tab.id]}</span>
-          </button>
-        ))}
-      </nav>
+      <div className="mb-tabs-container">
+        <nav className="mb-tabs" role="tablist" aria-label="Filter bookings">
+          {TABS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={filter === tab.id}
+              onClick={() => setFilter(tab.id)}
+              className={`mb-tab ${filter === tab.id ? "is-active" : ""}`}
+            >
+              <span>{tab.label}</span>
+              <span className="mb-tab-count">{counts[tab.id]}</span>
+            </button>
+          ))}
+        </nav>
+      </div>
 
       {/* List */}
       {filtered.length === 0 ? (
@@ -179,8 +219,19 @@ const MyBookings = () => {
             const status = (b.status || "").toLowerCase();
             return (
               <li key={b.id} className={`mb-card is-${status}`}>
-                {/* Date block */}
-                <div className="mb-date" aria-hidden="true">
+                {/* Mobile Top Bar */}
+                <div className="mb-card-mobile-header d-flex d-md-none justify-content-between align-items-center">
+                  <div className="mb-mobile-date-pill">
+                    <FiCalendar size={13} />
+                    <span>{parts ? `${parts.weekday}, ${parts.day} ${parts.month}` : b.date}</span>
+                  </div>
+                  <span className={`mb-status mb-status-${status}`}>
+                    <span className="mb-status-dot" /> {STATUS_LABEL[b.status] || b.status}
+                  </span>
+                </div>
+
+                {/* Desktop Date block */}
+                <div className="mb-date d-none d-md-flex" aria-hidden="true">
                   {parts ? (
                     <>
                       <span className="mb-date-month">{parts.month}</span>
@@ -199,16 +250,24 @@ const MyBookings = () => {
                     <div className="mb-person-text">
                       <div className="mb-name-row">
                         <span className="mb-name">{b.companionName}</span>
-                        <span className={`mb-status mb-status-${status}`}>
-                          {STATUS_LABEL[b.status] || b.status}
+                        <span className={`mb-status mb-status-${status} d-none d-md-inline-flex`}>
+                          <span className="mb-status-dot" /> {STATUS_LABEL[b.status] || b.status}
                         </span>
                       </div>
                       <div className="mb-activity">{b.activityName || "Social outing"}</div>
                     </div>
+
+                    {/* Mobile Amount (displayed inline in person row) */}
+                    <div className="mb-mobile-amount d-flex d-md-none flex-column align-items-end ms-auto">
+                      <span className="mb-amount-value">{formatINR(b.totalAmount)}</span>
+                      <span className="mb-escrow-mini">
+                        <FiCheckCircle size={10} /> In-Hand
+                      </span>
+                    </div>
                   </div>
 
                   <div className="mb-meta">
-                    <span>
+                    <span className="d-none d-md-inline-flex">
                       <FiCalendar size={14} /> {b.date}
                     </span>
                     <span>
@@ -219,13 +278,14 @@ const MyBookings = () => {
                     </span>
                   </div>
 
-                  {b.notes && <p className="mb-note">Your note: “{b.notes}”</p>}
-                  <div className="mb-ref">Booking ID: {b.id}</div>
+                  {b.notes && <p className="mb-note">Note: “{b.notes}”</p>}
+                  <div className="mb-ref">ID: #{b.id}</div>
                 </div>
 
                 {/* Payment + actions */}
                 <div className="mb-side">
-                  <div className="mb-amount">
+                  {/* Desktop Amount */}
+                  <div className="mb-amount d-none d-md-flex">
                     <span className="mb-amount-label">
                       {b.status === "CANCELLED" ? "Cancelled" : "Rental (In-Hand)"}
                     </span>
@@ -240,7 +300,7 @@ const MyBookings = () => {
                       <button
                         type="button"
                         onClick={() => handleStartSafeTrack(b)}
-                        className="mb-btn mb-btn-primary mb-btn-block"
+                        className="mb-btn mb-btn-primary mb-btn-safetrack"
                         title="Start live GPS safety monitoring for this outing"
                       >
                         <FiShield size={15} /> Start SafeTrack
@@ -257,7 +317,7 @@ const MyBookings = () => {
                           type="button"
                           onClick={() => setRatingTarget(b)}
                           className="mb-btn mb-btn-rate mb-btn-block"
-                          title="Rate your friend after meetup"
+                          title="Rate your companion after meetup"
                         >
                           <FiStar size={14} /> Rate Outing
                         </button>
@@ -297,7 +357,7 @@ const MyBookings = () => {
           booking={ratingTarget}
           onReviewSubmitted={() => {
             loadBookings();
-            setToast("🎉 Thank you! Your friendly rating has been submitted.");
+            setToast("🎉 Thank you! Your review has been submitted.");
           }}
         />
       )}
@@ -326,9 +386,7 @@ const MyBookings = () => {
             <h3 id="cancel-title">Cancel this booking?</h3>
             <p>
               Your booking with <strong>{cancelTarget.companionName}</strong> on{" "}
-              <strong>{cancelTarget.date}</strong> will be cancelled. The{" "}
-              <strong>{formatINR(cancelTarget.totalAmount)}</strong> held in escrow will be
-              refunded to your Velora Wallet right away.
+              <strong>{cancelTarget.date}</strong> will be cancelled. No cancellation fee is charged.
             </p>
             <div className="mb-modal-actions">
               <button
