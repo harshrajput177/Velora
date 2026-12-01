@@ -1,0 +1,53 @@
+/**
+ * Velora Domain Constants & Enumerations
+ */
+module.exports = {
+  ROLES: {
+    CLIENT: "CLIENT",
+    COMPANION: "COMPANION",
+    ADMIN: "ADMIN"
+  },
+  GENDERS: {
+    FEMALE: "FEMALE",
+    MALE: "MALE",
+    OTHER: "OTHER"
+  },
+  BOOKING_STATUS: {
+    PENDING: "PENDING",
+    CONFIRMED: "CONFIRMED",
+    IN_PROGRESS: "IN_PROGRESS",
+    COMPLETED: "COMPLETED",
+    CANCELLED: "CANCELLED",
+    REJECTED: "REJECTED"
+  },
+  PAYMENT_METHODS: {
+    CASH_IN_HAND: "Direct Cash/UPI in Hand",
+    UPI_INSTANT: "UPI Instant",
+    ESCROW: "Velora Secure Escrow"
+  },
+  DATE_REQUEST_STATUS: {
+    PENDING: "PENDING",
+    ACCEPTED: "ACCEPTED",
+    DECLINED: "DECLINED",
+    EXPIRED: "EXPIRED"
+  },
+  KYC_STATUS: {
+    NOT_SUBMITTED: "NOT_SUBMITTED",
+    PENDING: "PENDING",
+    VERIFIED: "VERIFIED",
+    REJECTED: "REJECTED"
+  },
+  KYC_DOC_TYPES: {
+    AADHAAR: "AADHAAR",
+    PAN: "PAN",
+    PASSPORT: "PASSPORT",
+    VOTER_ID: "VOTER_ID"
+  },
+  TRANSACTION_TYPES: {
+    CREDIT: "CREDIT",
+    DEBIT: "DEBIT",
+    ESCROW_HOLD: "ESCROW_HOLD",
+    ESCROW_RELEASE: "ESCROW_RELEASE",
+    REFUND: "REFUND"
+  }
+};
