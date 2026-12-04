@@ -31,23 +31,42 @@ app.use(
 );
 
 // ─── CORS ─────────────────────────────────────────────────────────────────
-const allowedOrigins = (process.env.CLIENT_ORIGIN || "http://localhost:5173,https://olx-h0p5.onrender.com,http://localhost:5174")
+const envOrigins = (process.env.CLIENT_ORIGIN || "")
   .split(",")
-  .map((o) => o.trim());
+  .map((o) => o.trim())
+  .filter(Boolean);
 
-initSocket(httpServer, allowedOrigins);
+const defaultOrigins = [
+  "http://localhost:5173",
+  "http://localhost:5174",
+  "http://localhost:3000",
+  "https://olx-h0p5.onrender.com"
+];
+
+const allowedOrigins = Array.from(new Set([...defaultOrigins, ...envOrigins]));
+
+const isOriginAllowed = (origin) => {
+  if (!origin) return true;
+  if (allowedOrigins.includes(origin)) return true;
+  if (/^https:\/\/[a-z0-9-]+\.onrender\.com$/i.test(origin)) return true;
+  if (/^http:\/\/localhost:\d+$/i.test(origin)) return true;
+  return false;
+};
+
+const corsOriginHandler = (origin, callback) => {
+  if (isOriginAllowed(origin)) {
+    return callback(null, true);
+  }
+  logger.warn(`CORS blocked request from origin: ${origin}`);
+  callback(new Error("Not allowed by CORS"));
+};
+
+initSocket(httpServer, corsOriginHandler);
 app.set("io", require("./socket").getIO());
 
 app.use(
   cors({
-    origin: (origin, callback) => {
-      // Allow server-to-server (Postman, curl, seeder) requests (no origin)
-      if (!origin || allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-      logger.warn(`CORS blocked request from origin: ${origin}`);
-      callback(new Error("Not allowed by CORS"));
-    },
+    origin: corsOriginHandler,
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"]
