@@ -31,7 +31,7 @@ app.use(
 );
 
 // ─── CORS ─────────────────────────────────────────────────────────────────
-const allowedOrigins = (process.env.CLIENT_ORIGIN || "http://localhost:5173,http://localhost:5174")
+const allowedOrigins = (process.env.CLIENT_ORIGIN || "http://localhost:5173,https://olx-h0p5.onrender.com,http://localhost:5174")
   .split(",")
   .map((o) => o.trim());
 
