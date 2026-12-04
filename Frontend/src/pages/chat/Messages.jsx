@@ -16,12 +16,12 @@ import {
   FiMessageCircle
 } from "react-icons/fi";
 import {
-  getConversations,
-  openOrCreateConversation,
-  getMessagesForConvo,
-  sendMockMessage
-} from "../../utils/mockStorage";
-import { INITIAL_COMPANIONS } from "../../constants/initialCompanions";
+  fetchConversationsApi,
+  openConversationApi,
+  fetchMessagesApi,
+  sendMessageApi
+} from "../../services/apiService";
+import { uploadImageToCloudinary } from "../../services/uploadService";
 import "./Messages.css";
 
 const FALLBACK_PHOTO = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200";
@@ -48,11 +48,40 @@ const formatListTime = (iso) => {
   return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 };
 
+const getPartnerFromConvo = (convo, myId) => {
+  if (!convo) return { id: "", firstName: "Member", photos: [] };
+  const otherParticipant = (convo.participants || []).find(
+    (p) => String(p._id || p) !== String(myId)
+  );
+  if (convo.companion && String(convo.companion.user || "") !== String(myId)) {
+    return {
+      id: convo.companion.user || convo.companion._id,
+      companionId: convo.companion._id,
+      firstName: convo.companion.firstName || "Companion",
+      area: convo.companion.area || "Delhi NCR",
+      photos: convo.companion.photos || []
+    };
+  }
+  if (otherParticipant && typeof otherParticipant === "object") {
+    return {
+      id: otherParticipant._id,
+      firstName: otherParticipant.firstName || otherParticipant.email?.split("@")[0] || "Member",
+      area: "Delhi NCR",
+      photos: otherParticipant.photos || []
+    };
+  }
+  return {
+    id: convo.companion?._id || "",
+    firstName: convo.companion?.firstName || "Companion",
+    area: convo.companion?.area || "Delhi NCR",
+    photos: convo.companion?.photos || []
+  };
+};
+
 const Messages = () => {
   const [searchParams] = useSearchParams();
   const { user } = useAuth();
-  const { socket, onlineUsers } = useSocket();
- 
+  const { socket, onlineUsers } = useSocket() || {};
 
   const [conversations, setConversations] = useState([]);
   const [activeConvo, setActiveConvo] = useState(null);
@@ -63,63 +92,92 @@ const Messages = () => {
   const [viewingMoment, setViewingMoment] = useState(null);
   const [momentCountdown, setMomentCountdown] = useState(10);
   const [query, setQuery] = useState("");
+  const [uploadingMedia, setUploadingMedia] = useState(false);
   const messagesEndRef = useRef(null);
+  const fileInputRef = useRef(null);
 
-  const myId = user?.id || "user-1";
+  const myId = user?.id || user?._id || "";
 
-  const fetchConversations = () => {
-    let list = getConversations();
-    const paramId = searchParams.get("convo");
-    const partnerId = searchParams.get("partnerId") || searchParams.get("userId");
+  const fetchConversations = async () => {
+    try {
+      let list = await fetchConversationsApi();
+      const paramId = searchParams.get("convo");
+      const partnerId = searchParams.get("partnerId") || searchParams.get("userId");
 
-    if (partnerId) {
-      let existing = list.find((c) => c.partner?.id === partnerId);
-      if (existing) {
-        setActiveConvo(existing);
-        setMobileChatOpen(true);
-      } else {
-        const comp = INITIAL_COMPANIONS.find((c) => (c.userId || c.id) === partnerId) || {
-          id: partnerId,
-          firstName: "Partner",
-          photos: ["https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=500"],
-          area: "Delhi NCR"
-        };
-        const newConvo = openOrCreateConversation(comp);
-        list = getConversations();
-        setActiveConvo(newConvo);
-        setMobileChatOpen(true);
-      }
-    } else if (paramId) {
-      const match = list.find((c) => c.id === paramId);
-      if (match) {
-        setActiveConvo(match);
-        setMobileChatOpen(true);
-      } else if (list.length > 0) {
+      if (partnerId) {
+        let existing = list.find((c) => {
+          const p = getPartnerFromConvo(c, myId);
+          return String(p.id) === String(partnerId) || String(p.companionId) === String(partnerId);
+        });
+        if (!existing) {
+          existing = await openConversationApi(partnerId).catch(() => null);
+          if (existing) {
+            list = await fetchConversationsApi();
+          }
+        }
+        if (existing) {
+          setActiveConvo(existing);
+          setMobileChatOpen(true);
+        }
+      } else if (paramId) {
+        const match = list.find((c) => String(c._id || c.id) === String(paramId));
+        if (match) {
+          setActiveConvo(match);
+          setMobileChatOpen(true);
+        } else if (list.length > 0) {
+          setActiveConvo(list[0]);
+        }
+      } else if (list.length > 0 && !activeConvo) {
         setActiveConvo(list[0]);
       }
-    } else if (list.length > 0 && !activeConvo) {
-      setActiveConvo(list[0]);
+      setConversations(list);
+    } catch {
+      setConversations([]);
     }
-    setConversations(list);
   };
 
   useEffect(() => {
+    if (!user) return;
     fetchConversations();
-  }, [searchParams]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, user?.id]);
 
   useEffect(() => {
-    if (!activeConvo) return;
-    setMessages(getMessagesForConvo(activeConvo.id));
-  }, [activeConvo?.id]);
+    const convoId = activeConvo?._id || activeConvo?.id;
+    if (!convoId) return;
+
+    fetchMessagesApi(convoId)
+      .then((msgs) => setMessages(msgs))
+      .catch(() => setMessages([]));
+
+    if (socket) {
+      socket.emit("conversation:join", convoId);
+      return () => socket.emit("conversation:leave", convoId);
+    }
+    return undefined;
+  }, [activeConvo?._id, activeConvo?.id, socket]);
 
   useEffect(() => {
-    if (!socket) return;
+    if (!socket) return undefined;
     const handleMsg = (msg) => {
-      setMessages((prev) => {
-        if (prev.some((m) => m.id === msg.id)) return prev;
-        return [...prev, msg];
-      });
-      setConversations(getConversations());
+      const msgId = msg._id || msg.id;
+      const msgConvoId = String(msg.conversation?._id || msg.conversation || msg.conversationId || "");
+      const activeId = String(activeConvo?._id || activeConvo?.id || "");
+
+      if (msgConvoId && activeId && msgConvoId === activeId) {
+        setMessages((prev) => {
+          if (prev.some((m) => String(m._id || m.id) === String(msgId))) return prev;
+          return [...prev, msg];
+        });
+      }
+
+      setConversations((prev) =>
+        prev.map((c) =>
+          String(c._id || c.id) === msgConvoId
+            ? { ...c, lastMessage: { text: msg.text, sender: msg.sender, createdAt: msg.createdAt } }
+            : c
+        )
+      );
     };
 
     socket.on("chat:receive", handleMsg);
@@ -128,7 +186,7 @@ const Messages = () => {
       socket.off("chat:receive", handleMsg);
       socket.off("chat:message", handleMsg);
     };
-  }, [socket]);
+  }, [socket, activeConvo?._id, activeConvo?.id]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -160,54 +218,80 @@ const Messages = () => {
     setMomentCountdown(10);
   };
 
-  const dispatchMessage = (msgData) => {
-    if (socket) {
-      socket.emit("chat:send", msgData);
+  const dispatchMessage = async (msgData) => {
+    const convoId = activeConvo?._id || activeConvo?.id;
+    if (!convoId) return;
+
+    if (socket && socket.connected) {
+      socket.emit("chat:send", msgData, (ack) => {
+        if (ack?.success && ack?.message) {
+          const saved = ack.message;
+          setMessages((prev) =>
+            prev.some((m) => String(m._id || m.id) === String(saved._id || saved.id))
+              ? prev
+              : [...prev, saved]
+          );
+        }
+      });
     } else {
-      const newMsg = {
-        id: "msg-" + Date.now(),
-        ...msgData,
-        createdAt: new Date().toISOString()
-      };
-      sendMockMessage(activeConvo.id, newMsg);
-      setMessages((prev) => [...prev, newMsg]);
-      setConversations(getConversations());
+      const saved = await sendMessageApi(convoId, msgData);
+      if (saved) {
+        setMessages((prev) => [...prev, saved]);
+        setConversations((prev) =>
+          prev.map((c) =>
+            String(c._id || c.id) === String(convoId)
+              ? { ...c, lastMessage: { text: saved.text, sender: saved.sender, createdAt: saved.createdAt } }
+              : c
+          )
+        );
+      }
     }
   };
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
     if (!inputText.trim() || !activeConvo) return;
-    dispatchMessage({
-      conversationId: activeConvo.id,
-      senderId: myId,
-      recipientId: activeConvo.partner.id,
-      text: inputText,
-      mediaType: isEphemeralMode ? "moment" : "text",
-      isEphemeral: isEphemeralMode,
-      ephemeralDuration: isEphemeralMode ? 10 : 0
-    });
+    const partner = getPartnerFromConvo(activeConvo, myId);
+    const textToSend = inputText;
     setInputText("");
+    const ephemeral = isEphemeralMode;
     setIsEphemeralMode(false);
+    await dispatchMessage({
+      conversationId: activeConvo._id || activeConvo.id,
+      senderId: myId,
+      recipientId: partner.id,
+      text: textToSend,
+      mediaType: ephemeral ? "moment" : "text",
+      isEphemeral: ephemeral,
+      ephemeralDuration: ephemeral ? 10 : 0
+    });
   };
 
-  const handleSendSampleImage = async (isMoment = false) => {
-    if (!activeConvo) return;
-    const sampleUrls = [
-      "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=500",
-      "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=500"
-    ];
-    const mediaUrl = sampleUrls[Math.floor(Math.random() * sampleUrls.length)];
-    dispatchMessage({
-      conversationId: activeConvo.id,
-      senderId: myId,
-      recipientId: activeConvo.partner.id,
-      text: isMoment ? "⚡ Sent a Quick Snap (Moments)" : "📷 Shared a photo",
-      mediaUrl,
-      mediaType: isMoment ? "moment" : "image",
-      isEphemeral: isMoment,
-      ephemeralDuration: isMoment ? 10 : 0
-    });
+  const handlePhotoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !activeConvo) return;
+    const partner = getPartnerFromConvo(activeConvo, myId);
+    const isMoment = isEphemeralMode;
+    setUploadingMedia(true);
+    try {
+      const uploaded = await uploadImageToCloudinary(file, isMoment ? "moments" : "messages");
+      await dispatchMessage({
+        conversationId: activeConvo._id || activeConvo.id,
+        senderId: myId,
+        recipientId: partner.id,
+        text: isMoment ? "⚡ Sent a Quick Snap (Moments)" : "📷 Shared a photo",
+        mediaUrl: uploaded.url,
+        mediaType: isMoment ? "moment" : "image",
+        isEphemeral: isMoment,
+        ephemeralDuration: isMoment ? 10 : 0
+      });
+      if (isMoment) setIsEphemeralMode(false);
+    } catch (err) {
+      alert(err.message || "Failed to upload photo.");
+    } finally {
+      setUploadingMedia(false);
+      e.target.value = "";
+    }
   };
 
   const selectConversation = (convo) => {
@@ -218,10 +302,14 @@ const Messages = () => {
   const filteredConvos = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return conversations;
-    return conversations.filter((c) => (c.partner?.firstName || "").toLowerCase().includes(q));
-  }, [conversations, query]);
+    return conversations.filter((c) => {
+      const p = getPartnerFromConvo(c, myId);
+      return (p.firstName || "").toLowerCase().includes(q);
+    });
+  }, [conversations, query, myId]);
 
-  const activeOnline = activeConvo ? onlineUsers?.has(activeConvo.partner.id) : false;
+  const activePartner = activeConvo ? getPartnerFromConvo(activeConvo, myId) : null;
+  const activeOnline = activePartner ? onlineUsers?.has(String(activePartner.id)) : false;
 
   return (
     <div className="ms-page">
@@ -261,17 +349,19 @@ const Messages = () => {
               </li>
             )}
             {filteredConvos.map((c) => {
-              const isOnline = onlineUsers?.has(c.partner.id);
+              const cid = c._id || c.id;
+              const partner = getPartnerFromConvo(c, myId);
+              const isOnline = onlineUsers?.has(String(partner.id));
               return (
-                <li key={c.id}>
+                <li key={cid}>
                   <button
                     type="button"
                     onClick={() => selectConversation(c)}
-                    className={`ms-convo ${activeConvo?.id === c.id ? "is-active" : ""}`}
+                    className={`ms-convo ${String(activeConvo?._id || activeConvo?.id) === String(cid) ? "is-active" : ""}`}
                   >
                     <span className="ms-avatar-wrap">
                       <img
-                        src={c.partner.photos?.[0] || FALLBACK_PHOTO}
+                        src={partner.photos?.[0] || FALLBACK_PHOTO}
                         alt=""
                         className="ms-avatar"
                       />
@@ -279,7 +369,7 @@ const Messages = () => {
                     </span>
                     <span className="ms-convo-text">
                       <span className="ms-convo-row">
-                        <span className="ms-convo-name">{c.partner.firstName}</span>
+                        <span className="ms-convo-name">{partner.firstName}</span>
                         <span className="ms-convo-time">
                           {isOnline ? "Online" : formatListTime(c.lastMessage?.createdAt)}
                         </span>
@@ -310,16 +400,16 @@ const Messages = () => {
                 </button>
                 <span className="ms-avatar-wrap">
                   <img
-                    src={activeConvo.partner.photos?.[0] || FALLBACK_PHOTO}
+                    src={activePartner?.photos?.[0] || FALLBACK_PHOTO}
                     alt=""
                     className="ms-avatar ms-avatar-sm"
                   />
                   {activeOnline && <span className="ms-online-dot" aria-label="Online" />}
                 </span>
                 <div className="ms-chat-user">
-                  <h2 className="ms-chat-name">{activeConvo.partner.firstName}</h2>
+                  <h2 className="ms-chat-name">{activePartner?.firstName || "Chat"}</h2>
                   <span className="ms-chat-sub">
-                    {activeOnline ? "Online now" : activeConvo.partner.area || "Delhi NCR"}
+                    {activeOnline ? "Online now" : activePartner?.area || "Delhi NCR"}
                   </span>
                 </div>
                 <span className="ms-safe-pill" title="Your chats are protected by SafeTrack">
@@ -331,19 +421,21 @@ const Messages = () => {
                 {messages.length === 0 && (
                   <div className="ms-thread-empty">
                     <FiMessageCircle size={26} />
-                    <p>No messages yet. Say hi to {activeConvo.partner.firstName}!</p>
+                    <p>No messages yet. Say hi to {activePartner?.firstName || "your companion"}!</p>
                   </div>
                 )}
 
                 {messages.map((m, idx) => {
-                  const isMe = m.senderId === myId;
+                  const senderId = String(m.sender?._id || m.sender || m.senderId || "");
+                  const isMe = senderId === String(myId);
                   const isMoment = m.isEphemeral || m.mediaType === "moment";
                   const prev = messages[idx - 1];
+                  const prevSender = prev ? String(prev.sender?._id || prev.sender || prev.senderId || "") : "";
                   const showDay = !prev || !sameDay(new Date(prev.createdAt), new Date(m.createdAt));
-                  const grouped = prev && !showDay && prev.senderId === m.senderId;
+                  const grouped = prev && !showDay && prevSender === senderId;
 
                   return (
-                    <React.Fragment key={m.id}>
+                    <React.Fragment key={m._id || m.id}>
                       {showDay && (
                         <div className="ms-day">
                           <span>{formatDayLabel(m.createdAt)}</span>
@@ -399,6 +491,13 @@ const Messages = () => {
               )}
 
               <form onSubmit={handleSendMessage} className="ms-composer">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePhotoUpload}
+                  style={{ display: "none" }}
+                />
                 <button
                   type="button"
                   onClick={() => setIsEphemeralMode(!isEphemeralMode)}
@@ -411,10 +510,11 @@ const Messages = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleSendSampleImage(false)}
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploadingMedia}
                   className="ms-icon-btn"
                   aria-label="Send photo"
-                  title="Send photo"
+                  title={uploadingMedia ? "Uploading photo..." : "Send photo"}
                 >
                   <FiImage size={18} />
                 </button>

@@ -5,8 +5,7 @@ const reviewSchema = new mongoose.Schema(
     booking: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Booking",
-      required: true,
-      unique: true
+      sparse: true
     },
     client: {
       type: mongoose.Schema.Types.ObjectId,
@@ -18,6 +17,27 @@ const reviewSchema = new mongoose.Schema(
       ref: "Companion",
       required: true,
       index: true
+    },
+    authorName: {
+      type: String,
+      trim: true,
+      default: "Velora Member"
+    },
+    authorPhoto: {
+      type: String,
+      default: ""
+    },
+    authorRole: {
+      type: String,
+      default: "CLIENT"
+    },
+    activity: {
+      type: String,
+      default: "Companion Outing"
+    },
+    tags: {
+      type: [String],
+      default: []
     },
     rating: {
       type: Number,

@@ -26,7 +26,13 @@ import {
   FiClock,
   FiShare2
 } from "react-icons/fi";
-import { syncProfileToCompanions, getClientReviews } from "../../utils/mockStorage";
+import {
+  fetchMyReviewsApi,
+  fetchMyKycStatusApi,
+  fetchSubscriptionApi
+} from "../../services/apiService";
+import { uploadImageToCloudinary } from "../../services/uploadService";
+import { useSocket } from "../../context/SocketContext";
 import SubscriptionModal from "../../components/subscription/SubscriptionModal";
 import KycVerificationModal from "../../components/verification/KycVerificationModal";
 
@@ -35,6 +41,7 @@ const DEFAULT_DP =
 
 const MyProfile = () => {
   const { user, profile, wallet, updateProfileState } = useAuth();
+  const { socket } = useSocket() || {};
 
   /* ---------------- Profile data ---------------- */
   const [firstName, setFirstName] = useState(profile?.firstName || "");
@@ -55,6 +62,22 @@ const MyProfile = () => {
     profile?.photos && profile.photos.length > 0 ? profile.photos : [DEFAULT_DP]
   );
 
+  // Sync local form fields when profile updates from API / Socket
+  useEffect(() => {
+    if (!profile) return;
+    setFirstName(profile.firstName || "");
+    setLastName(profile.lastName || "");
+    setAge(profile.age || 24);
+    setBio(profile.bio || "");
+    setOccupation(profile.occupation || "");
+    setCity(profile.city || "Gurgaon");
+    setArea(profile.area || "CyberHub / DLF Phase 2");
+    setHourlyRate(profile.hourlyRate || 0);
+    setAvailableNow(profile.availableNow ?? true);
+    if (Array.isArray(profile.interests)) setInterests(profile.interests);
+    if (Array.isArray(profile.photos) && profile.photos.length > 0) setPhotos(profile.photos);
+  }, [profile]);
+
   /* ---------------- UI state ---------------- */
   const [tab, setTab] = useState("about"); // about | photos
   const [editOpen, setEditOpen] = useState(false);
@@ -63,24 +86,44 @@ const MyProfile = () => {
   const [sheet, setSheet] = useState(null); // null | "dp" | "photo"
   const [source, setSource] = useState("file"); // file | url
   const [urlInput, setUrlInput] = useState("");
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   const [confirmBox, setConfirmBox] = useState(null);
   const [toast, setToast] = useState(null);
   const [showSubModal, setShowSubModal] = useState(false);
   const [showKycModal, setShowKycModal] = useState(false);
-  const [kycData, setKycData] = useState(() => {
-    try {
-      const stored = localStorage.getItem("velora_user_kyc");
-      return stored ? JSON.parse(stored) : null;
-    } catch (e) {
-      return null;
-    }
-  });
+  const [kycData, setKycData] = useState(null);
+  const [clientReviews, setClientReviews] = useState([]);
+  const [subscription, setSubscription] = useState({ planName: "Free Explorer", active: false });
   const toastTimer = useRef(null);
+
+  useEffect(() => {
+    if (!user) return;
+    fetchMyReviewsApi().then(setClientReviews).catch(() => setClientReviews([]));
+    fetchSubscriptionApi().then((sub) => { if (sub) setSubscription(sub); }).catch(() => {});
+    fetchMyKycStatusApi()
+      .then((res) => {
+        if (res?.verification || res?.kycStatus) {
+          setKycData({
+            verified: res.kycStatus === "VERIFIED",
+            status: res.kycStatus,
+            docType: res.verification?.documentType,
+            idNumberMasked: res.verification?.documentNumber
+          });
+        }
+      })
+      .catch(() => {});
+  }, [user]);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+    const handleSubUpdate = (sub) => { if (sub) setSubscription(sub); };
+    socket.on("subscription:updated", handleSubUpdate);
+    return () => socket.off("subscription:updated", handleSubUpdate);
+  }, [socket]);
 
   const currentDp = photos[0] || DEFAULT_DP;
   const displayName = `${profile?.firstName || firstName} ${profile?.lastName || lastName}`.trim();
-  const clientReviews = getClientReviews(user?.id || "user-client-01");
 
   /* ---------------- Helpers ---------------- */
   const showToast = (message, type = "success") => {
@@ -91,11 +134,14 @@ const MyProfile = () => {
 
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
-  const commitPhotos = (next, message) => {
+  const commitPhotos = async (next, message) => {
     setPhotos(next);
-    updateProfileState({ photos: next });
-    syncProfileToCompanions({ ...profile, photos: next });
-    if (message) showToast(message);
+    try {
+      await updateProfileState({ photos: next });
+      if (message) showToast(message);
+    } catch (err) {
+      showToast(err.message || "Could not save photo to database", "error");
+    }
   };
 
   const closeSheet = () => {
@@ -142,13 +188,20 @@ const MyProfile = () => {
   };
 
   /* ---------------- Upload sheet handlers ---------------- */
-  const handleFile = (e) => {
+  const handleFile = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const kind = sheet || "photo";
-    const reader = new FileReader();
-    reader.onload = (ev) => addPhotoValue(ev.target.result, kind);
-    reader.readAsDataURL(file);
+    setUploadingPhoto(true);
+    try {
+      const uploaded = await uploadImageToCloudinary(file, "profiles");
+      addPhotoValue(uploaded.url, kind);
+    } catch (err) {
+      showToast(err.message || "Failed to upload photo", "error");
+    } finally {
+      setUploadingPhoto(false);
+      e.target.value = "";
+    }
   };
 
   const handleUrlSubmit = (e) => {
@@ -171,7 +224,7 @@ const MyProfile = () => {
     setInterests(interests.filter((i) => i !== item));
 
   /* ---------------- Save profile text ---------------- */
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
     setSaving(true);
 
@@ -189,13 +242,15 @@ const MyProfile = () => {
       photos
     };
 
-    setTimeout(() => {
-      updateProfileState(updatedData);
-      syncProfileToCompanions({ ...profile, ...updatedData });
-      setSaving(false);
+    try {
+      await updateProfileState(updatedData);
       setEditOpen(false);
-      showToast("Profile saved");
-    }, 400);
+      showToast("Profile saved to database");
+    } catch (err) {
+      showToast(err.message || "Could not save profile", "error");
+    } finally {
+      setSaving(false);
+    }
   };
 
   /* ---------------- Share profile link ---------------- */
@@ -318,10 +373,10 @@ const MyProfile = () => {
             <div>
               <span className="vp-wallet-label">Connect Membership</span>
               <strong className="vp-wallet-amount" style={{ fontSize: "0.95rem", color: "#B45309" }}>
-                VIP Active ⭐
+                {subscription?.active ? `${subscription.planName} ⭐` : "Upgrade Pass"}
               </strong>
-              <span className="vp-wallet-lock" style={{ color: "#15803D" }}>
-                <FiCheck size={11} /> Unlimited Connects
+              <span className="vp-wallet-lock" style={{ color: subscription?.active ? "#15803D" : "#6B5B72" }}>
+                <FiCheck size={11} /> {subscription?.active ? "Active Membership" : "Tap to activate"}
               </span>
             </div>
           </div>
@@ -531,45 +586,52 @@ const MyProfile = () => {
           <div className="d-flex flex-column gap-3">
             {clientReviews.length === 0 ? (
               <div className="text-center py-4 text-muted border border-dashed rounded-3">
-                No reviews received yet. Complete an outing to receive your first companion review!
+                No reviews submitted yet. Rate a companion after an outing to see your feedback here!
               </div>
             ) : (
-              clientReviews.map((rev) => (
-                <div key={rev.id} className="p-3 rounded-3 border bg-white shadow-sm">
-                  <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-                    <div className="d-flex align-items-center gap-2">
-                      <img
-                        src={rev.authorPhoto}
-                        alt={rev.authorName}
-                        className="rounded-circle object-fit-cover"
-                        style={{ width: 40, height: 40, border: "1.5px solid #FCD4DD" }}
-                      />
-                      <div>
-                        <strong className="d-block small text-dark">{rev.authorName}</strong>
-                        <span className="text-muted" style={{ fontSize: "0.72rem" }}>
-                          {rev.activity} · {rev.date}
-                        </span>
+              clientReviews.map((rev) => {
+                const compName = rev.companion?.firstName || "Companion";
+                const compPhoto = rev.companion?.photos?.[0] || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200";
+                const dateStr = rev.createdAt
+                  ? new Date(rev.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
+                  : "";
+                return (
+                  <div key={rev._id || rev.id} className="p-3 rounded-3 border bg-white shadow-sm">
+                    <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                      <div className="d-flex align-items-center gap-2">
+                        <img
+                          src={compPhoto}
+                          alt={compName}
+                          className="rounded-circle object-fit-cover"
+                          style={{ width: 40, height: 40, border: "1.5px solid #FCD4DD" }}
+                        />
+                        <div>
+                          <strong className="d-block small text-dark">{compName}</strong>
+                          <span className="text-muted" style={{ fontSize: "0.72rem" }}>
+                            {rev.activity || "Companion Outing"}{dateStr ? ` · ${dateStr}` : ""}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="d-flex align-items-center gap-1 text-warning">
+                        {[...Array(rev.rating || 5)].map((_, i) => (
+                          <FiStar key={i} size={14} className="fill-warning" />
+                        ))}
+                        <strong className="text-dark ms-1 small">{rev.rating || 5}.0</strong>
                       </div>
                     </div>
-                    <div className="d-flex align-items-center gap-1 text-warning">
-                      {[...Array(rev.rating || 5)].map((_, i) => (
-                        <FiStar key={i} size={14} className="fill-warning" />
-                      ))}
-                      <strong className="text-dark ms-1 small">{rev.rating || 5}.0</strong>
-                    </div>
+                    {rev.tags && rev.tags.length > 0 && (
+                      <div className="d-flex flex-wrap gap-1 mb-2">
+                        {rev.tags.map((t, i) => (
+                          <span key={i} className="badge bg-danger-subtle text-danger fw-semibold" style={{ fontSize: "0.7rem" }}>
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <p className="fst-italic text-secondary small mb-0">“{rev.comment}”</p>
                   </div>
-                  {rev.tags && rev.tags.length > 0 && (
-                    <div className="d-flex flex-wrap gap-1 mb-2">
-                      {rev.tags.map((t, i) => (
-                        <span key={i} className="badge bg-danger-subtle text-danger fw-semibold" style={{ fontSize: "0.7rem" }}>
-                          {t}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  <p className="fst-italic text-secondary small mb-0">“{rev.comment}”</p>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </section>
@@ -620,11 +682,12 @@ const MyProfile = () => {
                 <span className="vp-drop-icon">
                   <FiImage size={24} />
                 </span>
-                <strong>Choose photo from device</strong>
-                <small>JPG, PNG or WebP</small>
+                <strong>{uploadingPhoto ? "Uploading to Cloudinary..." : "Choose photo from device"}</strong>
+                <small>{uploadingPhoto ? "Please wait a moment" : "JPG, PNG or WebP"}</small>
                 <input
                   type="file"
                   accept="image/*"
+                  disabled={uploadingPhoto}
                   onChange={handleFile}
                 />
               </label>

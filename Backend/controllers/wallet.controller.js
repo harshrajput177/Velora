@@ -3,6 +3,7 @@ const ApiError = require("../utils/ApiError");
 const ApiResponse = require("../utils/ApiResponse");
 const asyncHandler = require("../utils/asyncHandler");
 const { TRANSACTION_TYPES } = require("../config/constants");
+const { emitEvent } = require("../socket");
 
 /** -------------------------------------------------------------------
  * GET /api/v1/wallet
@@ -76,4 +77,77 @@ const getTransactions = asyncHandler(async (req, res) => {
   );
 });
 
-module.exports = { getWallet, addFunds, getTransactions };
+/** -------------------------------------------------------------------
+ * GET /api/v1/wallet/subscription
+ * Protected. Get active membership pass.
+ * ------------------------------------------------------------------ */
+const getSubscription = asyncHandler(async (req, res) => {
+  let wallet = await Wallet.findOne({ user: req.user._id }).lean();
+  if (!wallet) {
+    wallet = await Wallet.create({ user: req.user._id, balance: 5000 });
+  }
+  const sub = wallet.subscription || {
+    planId: "free",
+    planName: "Free Explorer",
+    price: 0,
+    active: false
+  };
+  return ApiResponse.ok(res, { subscription: sub }, "Subscription fetched.");
+});
+
+/** -------------------------------------------------------------------
+ * POST /api/v1/wallet/subscription
+ * Protected. Activate or upgrade membership pass.
+ * ------------------------------------------------------------------ */
+const activateSubscription = asyncHandler(async (req, res) => {
+  const { planId, planName, price = 0, period = "month" } = req.body;
+  if (!planId || !planName) {
+    throw ApiError.badRequest("planId and planName are required.");
+  }
+
+  let wallet = await Wallet.findOne({ user: req.user._id });
+  if (!wallet) {
+    wallet = await Wallet.create({ user: req.user._id, balance: 5000 });
+  }
+
+  const now = new Date();
+  const months = String(period).includes("3") ? 3 : 1;
+  const expiresAt = new Date(now);
+  expiresAt.setMonth(expiresAt.getMonth() + months);
+
+  wallet.subscription = {
+    planId,
+    planName,
+    price: Number(price),
+    period,
+    active: true,
+    activatedAt: now,
+    expiresAt,
+    updatedAt: now
+  };
+
+  wallet.transactions.push({
+    type: TRANSACTION_TYPES.DEBIT,
+    amount: Number(price),
+    description: `Membership Pass: ${planName}`,
+    referenceId: `SUB-${Date.now()}`
+  });
+
+  await wallet.save();
+
+  emitEvent("subscription:updated", wallet.subscription, `user:${req.user._id}`);
+
+  return ApiResponse.ok(
+    res,
+    { subscription: wallet.subscription },
+    `${planName} activated!`
+  );
+});
+
+module.exports = {
+  getWallet,
+  addFunds,
+  getTransactions,
+  getSubscription,
+  activateSubscription
+};

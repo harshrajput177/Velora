@@ -1,9 +1,9 @@
 import React, { useState, useMemo, useEffect } from "react";
 import ProfileCard from "../../components/profile/ProfileCard";
 import CompanionBookingModal from "../../components/companion/CompanionBookingModal";
-import { INITIAL_COMPANIONS } from "../../constants/initialCompanions";
-import { addMatch } from "../../utils/mockStorage";
+import { fetchAvailableCompanions, createMatchApi, normalizeCompanion } from "../../services/apiService";
 import { useAuth } from "../../context/AuthContext";
+import { useSocket } from "../../context/SocketContext";
 import { useNavigate } from "react-router-dom";
 import {
   FiZap,
@@ -22,8 +22,11 @@ import "./AvailableNow.css";
 const AvailableNow = () => {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
+  const { socket } = useSocket() || {};
 
   // Filters & layout state
+  const [allAvailable, setAllAvailable] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [genderFilter, setGenderFilter] = useState("ALL"); // "ALL" | "FEMALE" | "MALE"
   const [cityFilter, setCityFilter] = useState("ALL"); // "ALL" | "Gurgaon" | "Delhi" | "Noida"
   const [nearbyOnly, setNearbyOnly] = useState(false); // <= 2.5km
@@ -32,10 +35,33 @@ const AvailableNow = () => {
   const [bookCompanion, setBookCompanion] = useState(null);
   const [toastMsg, setToastMsg] = useState("");
 
-  // Base list of available companions
-  const allAvailable = useMemo(() => {
-    return INITIAL_COMPANIONS.filter((c) => c.availableNow);
+  useEffect(() => {
+    setLoading(true);
+    fetchAvailableCompanions()
+      .then((list) => setAllAvailable(list))
+      .catch(() => setAllAvailable([]))
+      .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+    const handleUpdated = (updated) => {
+      const normalized = normalizeCompanion(updated);
+      if (!normalized) return;
+      setAllAvailable((prev) => {
+        if (!normalized.availableNow) {
+          return prev.filter((c) => c._id !== normalized._id && c.id !== normalized.id);
+        }
+        const exists = prev.some((c) => c._id === normalized._id || c.id === normalized.id);
+        if (exists) {
+          return prev.map((c) => (c._id === normalized._id || c.id === normalized.id ? normalized : c));
+        }
+        return [normalized, ...prev];
+      });
+    };
+    socket.on("companion:updated", handleUpdated);
+    return () => socket.off("companion:updated", handleUpdated);
+  }, [socket]);
 
   // Filtered & sorted companions
   const displayedCompanions = useMemo(() => {
@@ -85,17 +111,20 @@ const AvailableNow = () => {
     setTimeout(() => setToastMsg(""), 2800);
   };
 
-  const handleLike = (companionId) => {
+  const handleLike = async (companionId) => {
     if (!isAuthenticated) return navigate("/login");
-    const comp = allAvailable.find((c) => (c.userId || c.id) === companionId);
-    if (comp) {
-      addMatch(comp);
+    const comp = allAvailable.find((c) => (c._id || c.id || c.userId) === companionId || c.userId === companionId);
+    if (!comp) return;
+    try {
+      await createMatchApi(comp._id || comp.id);
       try {
         confetti({ particleCount: 80, spread: 60, origin: { y: 0.8 } });
       } catch (e) {
         /* ignore */
       }
       showToast(`❤️ Liked ${comp.firstName}! Added to your Matches.`);
+    } catch (err) {
+      showToast(err.message || "Could not like companion.");
     }
   };
 
@@ -271,7 +300,12 @@ const AvailableNow = () => {
       </div>
 
       {/* Companions Grid / List */}
-      {displayedCompanions.length === 0 ? (
+      {loading ? (
+        <div className="text-center py-5">
+          <div className="spinner-border text-danger" role="status" />
+          <p className="text-muted small mt-2">Fetching live available companions...</p>
+        </div>
+      ) : displayedCompanions.length === 0 ? (
         <div className="avail-empty-box">
           <div className="avail-empty-icon">
             <FiZap size={32} />

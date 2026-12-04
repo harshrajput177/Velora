@@ -55,6 +55,16 @@ const walletSchema = new mongoose.Schema(
       type: String,
       default: "INR"
     },
+    subscription: {
+      planId: { type: String, default: "free" },
+      planName: { type: String, default: "Free Explorer" },
+      price: { type: Number, default: 0 },
+      period: { type: String, default: "" },
+      active: { type: Boolean, default: false },
+      activatedAt: { type: Date },
+      expiresAt: { type: Date },
+      updatedAt: { type: Date }
+    },
     transactions: [transactionSchema]
   },
   {

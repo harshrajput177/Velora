@@ -15,8 +15,25 @@ const messageSchema = new mongoose.Schema(
     },
     text: {
       type: String,
-      required: [true, "Message text is required"],
+      default: "",
       trim: true
+    },
+    mediaUrl: {
+      type: String,
+      default: ""
+    },
+    mediaType: {
+      type: String,
+      enum: ["text", "image", "moment"],
+      default: "text"
+    },
+    isEphemeral: {
+      type: Boolean,
+      default: false
+    },
+    ephemeralDuration: {
+      type: Number,
+      default: 0
     },
     attachments: {
       type: [String],

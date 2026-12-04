@@ -4,44 +4,82 @@ const Companion = require("../models/Companion");
 const ApiError = require("../utils/ApiError");
 const ApiResponse = require("../utils/ApiResponse");
 const asyncHandler = require("../utils/asyncHandler");
+const { emitEvent } = require("../socket");
+
+const resolveCompanion = async (companionId) => {
+  const isObjectId = /^[a-f\d]{24}$/i.test(companionId);
+  return isObjectId
+    ? await Companion.findById(companionId)
+    : await Companion.findOne({ customId: companionId });
+};
 
 /** -------------------------------------------------------------------
  * POST /api/v1/reviews
- * Protected: CLIENT. Submit a review for a completed booking.
+ * Protected. Submit a review for a completed booking or friendly meetup.
  * ------------------------------------------------------------------ */
 const createReview = asyncHandler(async (req, res) => {
-  const { bookingId, rating, comment, categories } = req.body;
+  const { bookingId, companionId, rating, comment, tags = [], activity, categories } = req.body;
 
-  const booking = await Booking.findById(bookingId);
-  if (!booking) throw ApiError.notFound("Booking not found.");
+  let targetCompanionId = null;
+  let resolvedActivity = activity || "Companion Outing";
+  let booking = null;
 
-  if (booking.client.toString() !== req.user._id.toString()) {
-    throw ApiError.forbidden("You can only review your own bookings.");
-  }
-  if (booking.status !== "COMPLETED") {
-    throw ApiError.badRequest("Reviews can only be submitted for completed bookings.");
-  }
-  if (booking.isRated) {
-    throw ApiError.conflict("You have already reviewed this booking.");
+  if (bookingId) {
+    booking = await Booking.findById(bookingId);
+    if (!booking) throw ApiError.notFound("Booking not found.");
+    if (booking.client.toString() !== req.user._id.toString()) {
+      throw ApiError.forbidden("You can only review your own bookings.");
+    }
+    if (booking.isRated) {
+      throw ApiError.conflict("You have already reviewed this booking.");
+    }
+    const existing = await Review.findOne({ booking: booking._id });
+    if (existing) throw ApiError.conflict("Review already submitted for this booking.");
+    targetCompanionId = booking.companion;
+    resolvedActivity = booking.activityName || resolvedActivity;
+  } else if (companionId) {
+    const companion = await resolveCompanion(companionId);
+    if (!companion) throw ApiError.notFound("Companion not found.");
+    targetCompanionId = companion._id;
+  } else {
+    throw ApiError.badRequest("bookingId or companionId is required.");
   }
 
-  const existing = await Review.findOne({ booking: booking._id });
-  if (existing) throw ApiError.conflict("Review already submitted for this booking.");
+  const authorName =
+    req.user.firstName
+      ? `${req.user.firstName} ${req.user.lastName || ""}`.trim()
+      : req.user.email?.split("@")[0] || "Velora Member";
 
   const review = await Review.create({
-    booking: booking._id,
+    booking: booking ? booking._id : undefined,
     client: req.user._id,
-    companion: booking.companion,
+    companion: targetCompanionId,
+    authorName,
+    authorPhoto: req.user.photos?.[0] || "",
+    authorRole: req.user.role || "CLIENT",
+    activity: resolvedActivity,
+    tags: Array.isArray(tags) ? tags : [],
     rating: Number(rating),
     comment: comment.trim(),
     categories: categories || {}
   });
 
-  // Mark booking as rated
-  booking.isRated = true;
-  await booking.save();
+  if (booking) {
+    booking.isRated = true;
+    await booking.save();
+  }
 
-  return ApiResponse.created(res, { review }, "Review submitted. Thank you for your feedback!");
+  const updatedCompanion = await Companion.findById(targetCompanionId).lean();
+  emitEvent("review:created", {
+    review,
+    companionId: String(targetCompanionId),
+    companion: updatedCompanion
+  });
+  if (updatedCompanion) {
+    emitEvent("companion:updated", updatedCompanion);
+  }
+
+  return ApiResponse.created(res, { review, companion: updatedCompanion }, "Review submitted. Thank you for your feedback!");
 });
 
 /** -------------------------------------------------------------------
@@ -67,7 +105,7 @@ const getCompanionReviews = asyncHandler(async (req, res) => {
       .sort({ createdAt: -1 })
       .skip((pageNum - 1) * limitNum)
       .limit(limitNum)
-      .populate("client", "email")
+      .populate("client", "email firstName lastName photos")
       .lean(),
     Review.countDocuments({ companion: companion._id })
   ]);

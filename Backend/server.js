@@ -2,6 +2,7 @@
 
 require("dotenv").config();
 
+const http = require("http");
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
@@ -9,6 +10,7 @@ const morgan = require("morgan");
 const cookieParser = require("cookie-parser");
 
 const connectDB = require("./config/db");
+const { initSocket } = require("./socket");
 const { generalLimiter } = require("./middleware/rateLimiter.middleware");
 const errorHandler = require("./middleware/error.middleware");
 const logger = require("./utils/logger");
@@ -18,6 +20,7 @@ connectDB();
 
 // ─── App Setup ────────────────────────────────────────────────────────────
 const app = express();
+const httpServer = http.createServer(app);
 const PORT = process.env.PORT || 5000;
 
 // ─── Security Headers ──────────────────────────────────────────────────────
@@ -28,9 +31,12 @@ app.use(
 );
 
 // ─── CORS ─────────────────────────────────────────────────────────────────
-const allowedOrigins = (process.env.CLIENT_ORIGIN || "http://localhost:5173")
+const allowedOrigins = (process.env.CLIENT_ORIGIN || "http://localhost:5173,http://localhost:5174")
   .split(",")
   .map((o) => o.trim());
+
+initSocket(httpServer, allowedOrigins);
+app.set("io", require("./socket").getIO());
 
 app.use(
   cors({
@@ -49,8 +55,8 @@ app.use(
 );
 
 // ─── Body Parsers ─────────────────────────────────────────────────────────
-app.use(express.json({ limit: "2mb" }));
-app.use(express.urlencoded({ extended: true, limit: "2mb" }));
+app.use(express.json({ limit: "10mb" }));
+app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 app.use(cookieParser(process.env.COOKIE_SECRET));
 
 // ─── HTTP Logger ──────────────────────────────────────────────────────────
@@ -124,7 +130,16 @@ app.use((req, res) => {
 app.use(errorHandler);
 
 // ─── Start Server ─────────────────────────────────────────────────────────
-const server = app.listen(PORT, () => {
+httpServer.on("error", (err) => {
+  if (err.code === "EADDRINUSE") {
+    logger.error(`Port ${PORT} is already in use. Stop the existing server before starting a new one.`);
+    process.exit(1);
+  }
+  logger.error(`Server error: ${err.message}`);
+  process.exit(1);
+});
+
+const server = httpServer.listen(PORT, () => {
   logger.success(`Velora API server listening on port ${PORT} [${process.env.NODE_ENV}]`);
   logger.info(`Health check: http://localhost:${PORT}/health`);
   logger.info(`API base:     http://localhost:${PORT}/api/v1`);

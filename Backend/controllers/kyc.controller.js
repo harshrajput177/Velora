@@ -4,6 +4,7 @@ const ApiError = require("../utils/ApiError");
 const ApiResponse = require("../utils/ApiResponse");
 const asyncHandler = require("../utils/asyncHandler");
 const { KYC_STATUS } = require("../config/constants");
+const { ensureCloudinaryUrl } = require("../services/cloudinaryService");
 
 /** -------------------------------------------------------------------
  * POST /api/v1/kyc/submit
@@ -20,6 +21,12 @@ const submitKyc = asyncHandler(async (req, res) => {
     throw ApiError.conflict("Your KYC submission is already under review. We will notify you within 24–48 hours.");
   }
 
+  const [cloudFront, cloudBack, cloudSelfie] = await Promise.all([
+    ensureCloudinaryUrl(frontImage, "kyc"),
+    backImage ? ensureCloudinaryUrl(backImage, "kyc") : "",
+    selfieImage ? ensureCloudinaryUrl(selfieImage, "kyc") : ""
+  ]);
+
   // Upsert: if previously rejected, allow resubmission
   const verification = await Verification.findOneAndUpdate(
     { user: req.user._id },
@@ -28,9 +35,9 @@ const submitKyc = asyncHandler(async (req, res) => {
       dob,
       documentType,
       documentNumber: documentNumber.trim(),
-      frontImage,
-      backImage: backImage || "",
-      selfieImage: selfieImage || "",
+      frontImage: cloudFront,
+      backImage: cloudBack || "",
+      selfieImage: cloudSelfie || "",
       status: KYC_STATUS.PENDING,
       adminNotes: ""
     },

@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import ProfileCard from "../../components/profile/ProfileCard";
 import CompanionBookingModal from "../../components/companion/CompanionBookingModal";
-import { INITIAL_COMPANIONS } from "../../constants/initialCompanions";
-import { addMatch } from "../../utils/mockStorage";
+import { fetchCompanions, createMatchApi, normalizeCompanion } from "../../services/apiService";
 import { useAuth } from "../../context/AuthContext";
+import { useSocket } from "../../context/SocketContext";
 import confetti from "canvas-confetti";
 import { FiCheckCircle, FiZap, FiGrid, FiList } from "react-icons/fi";
 import "./Discover.css";
@@ -13,13 +13,15 @@ const Discover = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
-  const [profiles, setProfiles] = useState(INITIAL_COMPANIONS);
+  const { socket } = useSocket() || {};
+  const [profiles, setProfiles] = useState([]);
   const [gender, setGender] = useState(searchParams.get("gender") || "ALL");
   const [activity, setActivity] = useState(searchParams.get("activity") || "all");
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [viewMode, setViewMode] = useState("grid"); // "grid" | "list"
   const [bookCompanion, setBookCompanion] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState("");
 
   const mode = searchParams.get("mode") || "discover";
 
@@ -28,28 +30,67 @@ const Discover = () => {
     if (urlGender) setGender(urlGender);
   }, [searchParams]);
 
-  useEffect(() => {
-    let filtered = [...INITIAL_COMPANIONS];
-    if (gender && gender !== "ALL") filtered = filtered.filter(p => p.gender === gender);
-    if (activity && activity !== "all") filtered = filtered.filter(p => p.companionActivities?.includes(activity));
-    if (verifiedOnly) filtered = filtered.filter(p => p.idProofVerified);
-    setProfiles(filtered);
-    setLoading(false);
-  }, [mode, gender, activity, verifiedOnly]);
+  const loadProfiles = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg("");
+    try {
+      const { companions } = await fetchCompanions({
+        limit: 50,
+        gender: gender !== "ALL" ? gender : undefined
+      });
+      let filtered = companions;
+      if (activity && activity !== "all") {
+        filtered = filtered.filter((p) =>
+          p.companionActivities?.some((a) => a.toLowerCase().includes(activity.toLowerCase()))
+        );
+      }
+      if (verifiedOnly) {
+        filtered = filtered.filter((p) => p.idProofVerified);
+      }
+      setProfiles(filtered);
+    } catch (err) {
+      setErrorMsg(err.message || "Failed to fetch companions from server.");
+      setProfiles([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [gender, activity, verifiedOnly]);
 
-  const handleLike = (targetUserId) => {
+  useEffect(() => {
+    loadProfiles();
+  }, [mode, loadProfiles]);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+    const handleUpdated = (updated) => {
+      const normalized = normalizeCompanion(updated);
+      if (!normalized) return;
+      setProfiles((prev) => {
+        const exists = prev.some((p) => p._id === normalized._id || p.id === normalized.id);
+        if (exists) {
+          return prev.map((p) => (p._id === normalized._id || p.id === normalized.id ? normalized : p));
+        }
+        return [normalized, ...prev];
+      });
+    };
+    socket.on("companion:updated", handleUpdated);
+    return () => socket.off("companion:updated", handleUpdated);
+  }, [socket]);
+
+  const handleLike = async (targetUserId) => {
     if (!isAuthenticated) return navigate("/login");
-    const companion = INITIAL_COMPANIONS.find(c => (c.userId || c.id) === targetUserId);
-    if (companion) {
-      addMatch(companion);
+    const companion = profiles.find((c) => (c._id || c.id || c.userId) === targetUserId || c.userId === targetUserId);
+    if (!companion) return;
+    try {
+      await createMatchApi(companion._id || companion.id);
       try {
         confetti({ particleCount: 100, spread: 70 });
       } catch (err) {
         console.log(err);
       }
       alert(`🎉 Mutual Match with ${companion.firstName}! You can chat now in Messages.`);
-    } else {
-      alert("❤️ Liked!");
+    } catch (err) {
+      alert(err.message || "Could not create match.");
     }
   };
 
@@ -135,14 +176,14 @@ const Discover = () => {
         </div>
       ) : profiles.length === 0 ? (
         <div className="discover-empty-card">
-          <h5>No companions matched these filters.</h5>
-          <p>Try broadening your filter criteria or exploring all occasions.</p>
+          <h5>{errorMsg ? "Could not connect to server" : "No companions matched these filters."}</h5>
+          <p>{errorMsg || "Try broadening your filter criteria or exploring all occasions."}</p>
           <button
             type="button"
-            onClick={() => { setGender("ALL"); setActivity("all"); setVerifiedOnly(false); }}
+            onClick={() => { setGender("ALL"); setActivity("all"); setVerifiedOnly(false); loadProfiles(); }}
             className="btn-reset-filters"
           >
-            Reset Filters
+            {errorMsg ? "Retry" : "Reset Filters"}
           </button>
         </div>
       ) : (

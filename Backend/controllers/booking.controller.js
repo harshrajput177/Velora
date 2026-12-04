@@ -5,6 +5,7 @@ const ApiError = require("../utils/ApiError");
 const ApiResponse = require("../utils/ApiResponse");
 const asyncHandler = require("../utils/asyncHandler");
 const { BOOKING_STATUS, ROLES } = require("../config/constants");
+const { emitEvent } = require("../socket");
 
 /** -------------------------------------------------------------------
  * POST /api/v1/bookings
@@ -46,6 +47,11 @@ const createBooking = asyncHandler(async (req, res) => {
     totalAmount: Number(totalAmount),
     status: BOOKING_STATUS.CONFIRMED
   });
+
+  emitEvent("booking:created", booking.toObject(), `user:${req.user._id}`);
+  if (companion.user) {
+    emitEvent("booking:created", booking.toObject(), `user:${companion.user}`);
+  }
 
   return ApiResponse.created(res, { booking }, "Booking confirmed! Your companion outing is set.");
 });
@@ -141,6 +147,8 @@ const cancelBooking = asyncHandler(async (req, res) => {
   booking.status = BOOKING_STATUS.CANCELLED;
   booking.cancellationReason = req.body.reason || "Cancelled by user";
   await booking.save();
+
+  emitEvent("booking:updated", booking.toObject(), `user:${booking.client}`);
 
   return ApiResponse.ok(res, { booking }, "Booking cancelled successfully.");
 });

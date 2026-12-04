@@ -1,21 +1,31 @@
-/**
- * Central Route Registry
- * Mounts all domain routers under /api/v1/*
- */
 const express = require("express");
+const mongoose = require("mongoose");
 const router = express.Router();
 
-router.use("/auth", require("./auth.routes"));
-router.use("/companions", require("./companion.routes"));
-router.use("/bookings", require("./booking.routes"));
-router.use("/reviews", require("./review.routes"));
-router.use("/wallet", require("./wallet.routes"));
-router.use("/messages", require("./message.routes"));
-router.use("/kyc", require("./kyc.routes"));
-router.use("/dates", require("./dateRequest.routes"));
-router.use("/admin", require("./admin.routes"));
+const requireDb = (req, res, next) => {
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({
+      success: false,
+      statusCode: 503,
+      message:
+        "MongoDB Atlas is disconnected. Please whitelist your IP (or 0.0.0.0/0) in MongoDB Atlas Network Access."
+    });
+  }
+  next();
+};
 
-// Legacy location routes (from original server.js) — kept for backward compat
+router.use("/auth", requireDb, require("./auth.routes"));
+router.use("/companions", requireDb, require("./companion.routes"));
+router.use("/bookings", requireDb, require("./booking.routes"));
+router.use("/reviews", requireDb, require("./review.routes"));
+router.use("/wallet", requireDb, require("./wallet.routes"));
+router.use("/messages", requireDb, require("./message.routes"));
+router.use("/kyc", requireDb, require("./kyc.routes"));
+router.use("/dates", requireDb, require("./dateRequest.routes"));
+router.use("/matches", requireDb, require("./match.routes"));
+router.use("/admin", requireDb, require("./admin.routes"));
+router.use("/upload", require("./upload.routes"));
+
 const { getNearbyPlaces, findCommonPlaces, validateCoordinates } = require("../services/locationService");
 
 router.post("/locations/validate", (req, res) => {

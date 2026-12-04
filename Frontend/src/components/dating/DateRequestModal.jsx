@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { FiCalendar, FiMapPin, FiClock, FiX, FiCheck } from "react-icons/fi";
 import confetti from "canvas-confetti";
-import { saveDate, openOrCreateConversation } from "../../utils/mockStorage";
+import { createDateRequestApi, openConversationApi } from "../../services/apiService";
 import "./DateRequestModal.css";
 
 const activities = [
@@ -29,32 +29,22 @@ const DateRequestModal = ({ show, onHide, partner, onSuccess }) => {
 
   const selectedActivity = activities.find(a => a.id === activity);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
 
-    setTimeout(() => {
-      const selectedAct = activities.find(a => a.id === activity)?.name || "Cafe Outing";
-      const newDate = {
-        id: "DATE-" + Math.floor(100 + Math.random() * 900),
-        recipientId: partner.userId || partner.id,
-        partner: {
-          id: partner.userId || partner.id,
-          firstName: partner.firstName,
-          area: partner.area || partner.city,
-          photos: partner.photos || []
-        },
-        activity: selectedAct,
-        venue,
+    try {
+      const selectedAct = activities.find((a) => a.id === activity)?.name || "Cafe Outing";
+      const targetId = partner._id || partner.id || partner.customId;
+      const newDate = await createDateRequestApi({
+        companionId: targetId,
         date,
         time,
-        notes,
-        status: "REQUESTED",
-        createdAt: new Date().toISOString()
-      };
+        location: venue,
+        message: `${selectedAct}${notes ? ` — ${notes}` : ""}`
+      });
 
-      saveDate(newDate);
-      openOrCreateConversation(partner);
+      await openConversationApi(targetId).catch(() => {});
 
       try {
         confetti({ particleCount: 100, spread: 70, origin: { y: 0.5 } });
@@ -62,11 +52,14 @@ const DateRequestModal = ({ show, onHide, partner, onSuccess }) => {
         console.log(err);
       }
 
-      setLoading(false);
       alert(`✨ Date invitation sent to ${partner.firstName}! Open chat to confirm.`);
       if (onSuccess) onSuccess(newDate);
       onHide();
-    }, 500);
+    } catch (err) {
+      alert(err.message || "Could not send date request.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

@@ -3,6 +3,8 @@
  * File: Frontend/src/services/locationService.js
  */
 
+import { PRIMARY_BACKEND_URL, LOCAL_BACKEND_URL } from "../config/apiConfig";
+
 export const NCR_PRESET_HUBS = [
   { name: "DLF CyberHub, DLF Phase 2, Gurgaon", lat: 28.4973, lon: 77.0918, city: "Gurgaon" },
   { name: "Khan Market, Central Delhi", lat: 28.5996, lon: 77.2260, city: "Delhi" },
@@ -127,24 +129,26 @@ export const fetchNearbyPlaces = async ({ venue, latitude, longitude, radius = 5
   if (userCoords?.latitude) queryParams.append("userLatitude", userCoords.latitude);
   if (userCoords?.longitude) queryParams.append("userLongitude", userCoords.longitude);
 
-  // 1. Try Backend API first
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 3500);
+  // 1. Try Primary (Render) then Localhost Backend API
+  for (const backendUrl of [PRIMARY_BACKEND_URL, LOCAL_BACKEND_URL].filter(Boolean)) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 3500);
 
-    const res = await fetch(`http://localhost:5000/api/nearby-places?${queryParams.toString()}`, {
-      signal: controller.signal
-    });
-    clearTimeout(timeoutId);
+      const res = await fetch(`${backendUrl}/api/nearby-places?${queryParams.toString()}`, {
+        signal: controller.signal
+      });
+      clearTimeout(timeoutId);
 
-    if (res.ok) {
-      const data = await res.json();
-      if (data && (data.cafes?.length || data.restaurants?.length || data.hotels?.length)) {
-        return data;
+      if (res.ok) {
+        const data = await res.json();
+        if (data && (data.cafes?.length || data.restaurants?.length || data.hotels?.length)) {
+          return data;
+        }
       }
+    } catch {
+      // Try next backend or proceed to client fallback
     }
-  } catch {
-    // Backend offline or timeout -> proceed to client fallback
   }
 
   // 2. Client-side Fallback (Ensures zero downtime)

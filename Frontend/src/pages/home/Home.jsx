@@ -4,9 +4,9 @@ import ProfileCard from "../../components/profile/ProfileCard";
 import DateRequestModal from "../../components/dating/DateRequestModal";
 import CompanionBookingModal from "../../components/companion/CompanionBookingModal";
 import SnapMomentsSection from "../../components/moments/SnapMomentsSection";
-import { INITIAL_COMPANIONS } from "../../constants/initialCompanions";
-import { addMatch } from "../../utils/mockStorage";
+import { fetchCompanions, createMatchApi, normalizeCompanion } from "../../services/apiService";
 import { useAuth } from "../../context/AuthContext";
+import { useSocket } from "../../context/SocketContext";
 import confetti from "canvas-confetti";
 import "./home.css";
 import {
@@ -177,10 +177,13 @@ const Reveal = ({ children, delay = 0, className = "", as: Tag = "div", ...rest 
 };
 
 const Home = () => {
-  const { isAuthenticated, loginDemoUser } = useAuth();
+  const { isAuthenticated } = useAuth();
+  const { socket } = useSocket() || {};
   const navigate = useNavigate();
 
-  const [companions, setCompanions] = useState(INITIAL_COMPANIONS);
+  const [companions, setCompanions] = useState([]);
+  const [loadingCompanions, setLoadingCompanions] = useState(true);
+  const [apiError, setApiError] = useState("");
   const [selectedGender, setSelectedGender] = useState("ALL");
   const [selectedArea, setSelectedArea] = useState("ALL");
   const [selectedOccasion, setSelectedOccasion] = useState("");
@@ -190,26 +193,70 @@ const Home = () => {
   const [datePartner, setDatePartner] = useState(null);
   const [bookCompanion, setBookCompanion] = useState(null);
 
+  const loadCompanions = async () => {
+    try {
+      setApiError("");
+      const { companions: list } = await fetchCompanions({ limit: 50 });
+      setCompanions(list);
+    } catch (err) {
+      setApiError(err.message || "Unable to fetch companions from server.");
+      setCompanions([]);
+    } finally {
+      setLoadingCompanions(false);
+    }
+  };
+
   useEffect(() => {
-    setCompanions(INITIAL_COMPANIONS);
+    loadCompanions();
   }, []);
 
-  const handleLike = (targetUserId) => {
+  // Real-time updates from Backend Socket.io
+  useEffect(() => {
+    if (!socket) return undefined;
+
+    const handleUpdated = (updatedComp) => {
+      const normalized = normalizeCompanion(updatedComp);
+      if (!normalized) return;
+      setCompanions((prev) => {
+        const exists = prev.some((c) => c.id === normalized.id || c._id === normalized._id);
+        if (exists) {
+          return prev.map((c) => (c.id === normalized.id || c._id === normalized._id ? normalized : c));
+        }
+        return [normalized, ...prev];
+      });
+    };
+
+    const handleDeleted = ({ id }) => {
+      setCompanions((prev) => prev.filter((c) => c.id !== id && c._id !== id));
+    };
+
+    socket.on("companion:updated", handleUpdated);
+    socket.on("companion:deleted", handleDeleted);
+    return () => {
+      socket.off("companion:updated", handleUpdated);
+      socket.off("companion:deleted", handleDeleted);
+    };
+  }, [socket]);
+
+  const handleLike = async (targetUserId) => {
     if (!isAuthenticated) {
       navigate("/login");
       return;
     }
-    const companion = INITIAL_COMPANIONS.find((c) => (c.userId || c.id) === targetUserId);
-    if (companion) {
-      addMatch(companion);
+    const companion = companions.find(
+      (c) => (c._id || c.id || c.userId) === targetUserId || c.userId === targetUserId
+    );
+    if (!companion) return;
+    try {
+      await createMatchApi(companion._id || companion.id);
       try {
         confetti({ particleCount: 90, spread: 60, origin: { y: 0.6 } });
       } catch (err) {
         console.log(err);
       }
       alert(`Mutual Match with ${companion.firstName}! You can chat now in Messages.`);
-    } else {
-      alert("Profile Liked!");
+    } catch (err) {
+      alert(err.message || "Could not save match.");
     }
   };
 
@@ -229,7 +276,7 @@ const Home = () => {
     });
   }, [companions, selectedGender, selectedArea, quickFilter]);
 
-  const heroPics = INITIAL_COMPANIONS.slice(0, 3);
+  const heroPics = companions.slice(0, 3);
 
   const handleSearch = () => {
     if (selectedOccasion) {
@@ -344,9 +391,9 @@ const Home = () => {
 
             {!isAuthenticated && (
               <div className="rg-demo">
-                Just exploring?{" "}
-                <button type="button" onClick={() => loginDemoUser()}>
-                  Try the demo as Kabir
+                New to Velora?{" "}
+                <button type="button" onClick={() => navigate("/register")}>
+                  Create your verified account
                 </button>
               </div>
             )}
@@ -442,6 +489,7 @@ const Home = () => {
       {/* 4. Daily Photo Drops / Snap Moments */}
       <div className="rg-wrap mt-4">
         <SnapMomentsSection
+          companions={companions}
           onOpenBookingModal={(companion) => {
             if (!isAuthenticated) return navigate("/login");
             setBookCompanion(companion);
@@ -522,45 +570,63 @@ const Home = () => {
           </div>
 
           {/* Cards Grid */}
-          <div className="row g-3 g-md-4">
-            {filteredCompanions.map((companion) => (
-              <div key={companion.userId || companion.id} className="col-12 col-sm-6 col-lg-4 col-xl-3">
-                <ProfileCard
-                  profile={companion}
-                  onLike={handleLike}
-                  onOpenDateModal={(p) => {
-                    if (!isAuthenticated) return navigate("/login");
-                    setDatePartner(p);
-                  }}
-                  onOpenBookModal={(p) => {
-                    if (!isAuthenticated) return navigate("/login");
-                    setBookCompanion(p);
-                  }}
-                />
-              </div>
-            ))}
-
-            {filteredCompanions.length === 0 && (
-              <div className="col-12">
-                <div className="rg-empty">
-                  <div className="ic"><FiSliders size={24} /></div>
-                  <h5>No companions match these filters</h5>
-                  <p>Try picking a different NCR area or reset filters.</p>
-                  <button
-                    type="button"
-                    className="rg-link"
-                    onClick={() => {
-                      setSelectedGender("ALL");
-                      setSelectedArea("ALL");
-                      setQuickFilter("ALL");
+          {loadingCompanions ? (
+            <div className="text-center py-5">
+              <div className="spinner-border text-danger" role="status" />
+              <p className="text-muted small mt-2">Loading live companions from server...</p>
+            </div>
+          ) : (
+            <div className="row g-3 g-md-4">
+              {filteredCompanions.map((companion) => (
+                <div key={companion._id || companion.id} className="col-12 col-sm-6 col-lg-4 col-xl-3">
+                  <ProfileCard
+                    profile={companion}
+                    onLike={handleLike}
+                    onOpenDateModal={(p) => {
+                      if (!isAuthenticated) return navigate("/login");
+                      setDatePartner(p);
                     }}
-                  >
-                    <FiRefreshCw size={15} /> Reset filters
-                  </button>
+                    onOpenBookModal={(p) => {
+                      if (!isAuthenticated) return navigate("/login");
+                      setBookCompanion(p);
+                    }}
+                  />
                 </div>
-              </div>
-            )}
-          </div>
+              ))}
+
+              {filteredCompanions.length === 0 && (
+                <div className="col-12">
+                  <div className="rg-empty">
+                    <div className="ic"><FiSliders size={24} /></div>
+                    <h5>{apiError ? "Could not load live companions" : "No companions found"}</h5>
+                    <p>
+                      {apiError
+                        ? apiError
+                        : companions.length === 0
+                        ? "No verified companions registered in the database yet."
+                        : "Try picking a different NCR area or reset filters."}
+                    </p>
+                    <button
+                      type="button"
+                      className="rg-link"
+                      onClick={() => {
+                        if (apiError || companions.length === 0) {
+                          setLoadingCompanions(true);
+                          loadCompanions();
+                        } else {
+                          setSelectedGender("ALL");
+                          setSelectedArea("ALL");
+                          setQuickFilter("ALL");
+                        }
+                      }}
+                    >
+                      <FiRefreshCw size={15} /> {apiError || companions.length === 0 ? "Retry" : "Reset filters"}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="text-center mt-5">
             <Link to="/discover" className="rg-link">

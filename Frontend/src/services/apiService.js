@@ -1,0 +1,182 @@
+import api from "../api/axios";
+
+/**
+ * Normalize MongoDB companion document so UI components can rely on consistent keys.
+ */
+export const normalizeCompanion = (c) => {
+  if (!c) return null;
+  const id = c._id || c.id || c.customId;
+  return {
+    ...c,
+    id,
+    userId: c.user?._id || c.user || id,
+    _id: c._id || id
+  };
+};
+
+/* ==================== COMPANIONS ==================== */
+export const fetchCompanions = async (params = {}) => {
+  const res = await api.get("/companions", { params });
+  const list = res?.data?.companions || [];
+  return {
+    companions: list.map(normalizeCompanion),
+    pagination: res?.pagination || null
+  };
+};
+
+export const fetchAvailableCompanions = async () => {
+  const res = await api.get("/companions/available-now");
+  const list = res?.data?.companions || [];
+  return list.map(normalizeCompanion);
+};
+
+export const fetchCompanionMoments = async () => {
+  const res = await api.get("/companions/moments");
+  return res?.data?.moments || [];
+};
+
+export const fetchCompanionById = async (id) => {
+  const res = await api.get(`/companions/${id}`);
+  return normalizeCompanion(res?.data?.companion);
+};
+
+export const updateCompanionById = async (id, data) => {
+  const res = await api.patch(`/companions/${id}`, data);
+  return normalizeCompanion(res?.data?.companion);
+};
+
+export const addCompanionPhotoApi = async (id, photoUrl) => {
+  const res = await api.post(`/companions/${id}/photos`, { photoUrl });
+  return res?.data;
+};
+
+export const deleteCompanionPhotoApi = async (id, index) => {
+  const res = await api.delete(`/companions/${id}/photos/${index}`);
+  return res?.data;
+};
+
+/* ==================== BOOKINGS ==================== */
+export const fetchBookingsApi = async (params = {}) => {
+  const res = await api.get("/bookings", { params });
+  const list = res?.data?.bookings || [];
+  return list.map((b) => ({
+    ...b,
+    id: b.bookingId || b._id,
+    _id: b._id,
+    companionId: b.companion?._id || b.companion
+  }));
+};
+
+export const createBookingApi = async (payload) => {
+  const res = await api.post("/bookings", payload);
+  const b = res?.data?.booking;
+  return {
+    ...b,
+    id: b?.bookingId || b?._id,
+    _id: b?._id
+  };
+};
+
+export const cancelBookingApi = async (bookingMongoId, reason = "Cancelled by user") => {
+  const res = await api.patch(`/bookings/${bookingMongoId}/cancel`, { reason });
+  return res?.data?.booking;
+};
+
+/* ==================== DATE REQUESTS ==================== */
+export const fetchMyDatesApi = async () => {
+  const res = await api.get("/dates/my");
+  return res?.data?.requests || [];
+};
+
+export const createDateRequestApi = async (payload) => {
+  const res = await api.post("/dates", payload);
+  return res?.data?.dateRequest;
+};
+
+export const respondDateRequestApi = async (id, status) => {
+  const res = await api.patch(`/dates/${id}/respond`, { status });
+  return res?.data?.dateRequest;
+};
+
+/* ==================== MATCHES / LIKES ==================== */
+export const fetchMatchesApi = async () => {
+  const res = await api.get("/matches");
+  return res?.data?.matches || [];
+};
+
+export const createMatchApi = async (companionId) => {
+  const res = await api.post("/matches", { companionId });
+  return res?.data?.match;
+};
+
+export const deleteMatchApi = async (companionId) => {
+  return api.delete(`/matches/${companionId}`);
+};
+
+/* ==================== MESSAGES & CONVERSATIONS ==================== */
+export const fetchConversationsApi = async () => {
+  const res = await api.get("/messages/conversations");
+  return res?.data?.conversations || [];
+};
+
+export const openConversationApi = async (companionId) => {
+  const res = await api.post("/messages/conversations", { companionId });
+  return res?.data?.conversation;
+};
+
+export const fetchMessagesApi = async (conversationId, params = {}) => {
+  const res = await api.get(`/messages/conversations/${conversationId}/messages`, { params });
+  return res?.data?.messages || [];
+};
+
+export const sendMessageApi = async (conversationId, payload) => {
+  const res = await api.post(`/messages/conversations/${conversationId}/messages`, payload);
+  return res?.data?.message;
+};
+
+/* ==================== REVIEWS & RATINGS ==================== */
+export const fetchCompanionReviewsApi = async (companionId) => {
+  const res = await api.get(`/reviews/companion/${companionId}`);
+  return {
+    reviews: res?.data?.reviews || [],
+    companionRating: res?.data?.companionRating,
+    reviewCount: res?.data?.reviewCount
+  };
+};
+
+export const fetchMyReviewsApi = async () => {
+  const res = await api.get("/reviews/my");
+  return res?.data?.reviews || [];
+};
+
+export const createReviewApi = async (payload) => {
+  const res = await api.post("/reviews", payload);
+  return res?.data;
+};
+
+/* ==================== WALLET & SUBSCRIPTION ==================== */
+export const fetchWalletApi = async () => {
+  const res = await api.get("/wallet");
+  return res?.data;
+};
+
+export const fetchSubscriptionApi = async () => {
+  const res = await api.get("/wallet/subscription");
+  return res?.data?.subscription;
+};
+
+export const activateSubscriptionApi = async (plan) => {
+  const res = await api.post("/wallet/subscription", plan);
+  return res?.data?.subscription;
+};
+
+/* ==================== KYC VERIFICATION ==================== */
+export const fetchMyKycStatusApi = async () => {
+  const res = await api.get("/kyc/my-status");
+  return res?.data;
+};
+
+export const submitKycApi = async (payload) => {
+  const res = await api.post("/kyc/submit", payload);
+  return res?.data;
+};

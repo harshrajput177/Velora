@@ -4,6 +4,8 @@ const Companion = require("../models/Companion");
 const ApiError = require("../utils/ApiError");
 const ApiResponse = require("../utils/ApiResponse");
 const asyncHandler = require("../utils/asyncHandler");
+const { ensureCloudinaryUrl } = require("../services/cloudinaryService");
+const { emitEvent } = require("../socket");
 
 /** -------------------------------------------------------------------
  * POST /api/v1/messages/conversations
@@ -28,6 +30,11 @@ const openConversation = asyncHandler(async (req, res) => {
     conversation = await Conversation.findOne({
       participants: { $all: [req.user._id, companionUserId] }
     });
+  } else {
+    conversation = await Conversation.findOne({
+      participants: req.user._id,
+      companion: companion._id
+    });
   }
 
   if (!conversation) {
@@ -39,7 +46,8 @@ const openConversation = asyncHandler(async (req, res) => {
     });
   }
 
-  await conversation.populate("companion", "firstName photos area");
+  await conversation.populate("companion", "firstName lastName photos area availableNow rating user");
+  await conversation.populate("participants", "firstName lastName photos email role");
 
   return ApiResponse.ok(res, { conversation }, "Conversation ready.");
 });
@@ -53,7 +61,8 @@ const getConversations = asyncHandler(async (req, res) => {
     participants: req.user._id
   })
     .sort({ updatedAt: -1 })
-    .populate("companion", "firstName photos area availableNow rating")
+    .populate("companion", "firstName lastName photos area availableNow rating user")
+    .populate("participants", "firstName lastName photos email role")
     .lean();
 
   return ApiResponse.ok(res, { conversations }, "Conversations fetched.");
@@ -106,7 +115,7 @@ const getMessages = asyncHandler(async (req, res) => {
  * ------------------------------------------------------------------ */
 const sendMessage = asyncHandler(async (req, res) => {
   const { conversationId } = req.params;
-  const { text } = req.body;
+  const { text = "", mediaUrl = "", mediaType = "text", isEphemeral = false, ephemeralDuration = 0, attachments = [] } = req.body;
 
   const conversation = await Conversation.findById(conversationId);
   if (!conversation) throw ApiError.notFound("Conversation not found.");
@@ -116,10 +125,23 @@ const sendMessage = asyncHandler(async (req, res) => {
     .includes(req.user._id.toString());
   if (!isMember) throw ApiError.forbidden("You cannot send messages in this conversation.");
 
+  const folder = isEphemeral || mediaType === "moment" ? "moments" : "messages";
+  const resolvedMediaUrl = mediaUrl ? await ensureCloudinaryUrl(mediaUrl, folder) : "";
+  const resolvedAttachments = Array.isArray(attachments) && attachments.length > 0
+    ? await Promise.all(attachments.map((item) => ensureCloudinaryUrl(item, folder)))
+    : [];
+
+  const cleanText = text.trim() || (resolvedMediaUrl ? (isEphemeral ? "⚡ Sent a Quick Snap" : "📷 Shared a photo") : "");
+
   const message = await Message.create({
     conversation: conversationId,
     sender: req.user._id,
-    text: text.trim()
+    text: cleanText,
+    mediaUrl: resolvedMediaUrl,
+    mediaType: resolvedMediaUrl && mediaType === "text" ? "image" : mediaType,
+    isEphemeral: Boolean(isEphemeral),
+    ephemeralDuration: Number(ephemeralDuration) || 0,
+    attachments: resolvedAttachments
   });
 
   // Update conversation's lastMessage snapshot
@@ -130,9 +152,15 @@ const sendMessage = asyncHandler(async (req, res) => {
   };
   await conversation.save();
 
-  await message.populate("sender", "email role");
+  await message.populate("sender", "email role firstName lastName photos");
 
-  return ApiResponse.created(res, { message }, "Message sent.");
+  const payload = message.toObject();
+  emitEvent("chat:receive", payload, `convo:${conversationId}`);
+  for (const participantId of conversation.participants) {
+    emitEvent("chat:receive", payload, `user:${participantId.toString()}`);
+  }
+
+  return ApiResponse.created(res, { message: payload }, "Message sent.");
 });
 
 module.exports = { openConversation, getConversations, getMessages, sendMessage };

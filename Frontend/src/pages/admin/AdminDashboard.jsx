@@ -1,73 +1,82 @@
-import React, { useState, useEffect } from "react";
-import { FiUsers, FiShield, FiAlertOctagon, FiCheck, FiX, FiFileText } from "react-icons/fi";
-
-const MOCK_ADMIN_DATA = {
-  stats: {
-    totalUsers: 1420,
-    activeCompanions: 68,
-    escrowVolume: 845000,
-    openReports: 2,
-    pendingKYC: 3
-  },
-  users: [
-    { id: "u-1", email: "kabir@example.com", role: "CLIENT", isVerified: true, createdAt: "2026-01-15" },
-    { id: "u-2", email: "ananya@example.com", role: "COMPANION", isVerified: true, createdAt: "2026-02-10" },
-    { id: "u-3", email: "tanya@example.com", role: "COMPANION", isVerified: true, createdAt: "2026-02-18" },
-    { id: "u-4", email: "aryan@example.com", role: "COMPANION", isVerified: true, createdAt: "2026-03-01" },
-    { id: "u-5", email: "rohan@example.com", role: "CLIENT", isVerified: false, createdAt: "2026-03-12" }
-  ],
-  verifications: [
-    {
-      id: "v-1",
-      userId: "u-5",
-      userName: "Rohan V.",
-      documentType: "Aadhaar Card",
-      status: "PENDING",
-      submittedAt: "2026-10-21T08:30:00.000Z"
-    },
-    {
-      id: "v-2",
-      userId: "u-6",
-      userName: "Priya S.",
-      documentType: "Passport",
-      status: "PENDING",
-      submittedAt: "2026-10-21T09:15:00.000Z"
-    }
-  ],
-  reports: [
-    {
-      id: "rep-1",
-      reporter: "Kabir M.",
-      target: "Late Arrival (10m)",
-      reason: "Companion was 10 mins late due to CyberHub traffic",
-      status: "OPEN",
-      createdAt: "2026-10-20"
-    }
-  ],
-  auditLogs: [
-    { id: "log-1", action: "ESCROW_RELEASE", details: "Released ₹1,547 to Ananya (BK-9842)", timestamp: "2026-10-21 11:20" },
-    { id: "log-2", action: "KYC_APPROVED", details: "Approved Tanya 18+ Government ID", timestamp: "2026-10-20 18:45" },
-    { id: "log-3", action: "SAFETRACK_END", details: "SafeTrack session completed normally", timestamp: "2026-10-20 22:30" }
-  ]
-};
+import React, { useState, useEffect, useCallback } from "react";
+import api from "../../api/axios";
 
 const AdminDashboard = () => {
   const [tab, setTab] = useState("overview");
-  const [stats, setStats] = useState(MOCK_ADMIN_DATA.stats);
-  const [users, setUsers] = useState(MOCK_ADMIN_DATA.users);
-  const [verifications, setVerifications] = useState(MOCK_ADMIN_DATA.verifications);
-  const [reports, setReports] = useState(MOCK_ADMIN_DATA.reports);
-  const [auditLogs, setAuditLogs] = useState(MOCK_ADMIN_DATA.auditLogs);
-  const [loading, setLoading] = useState(false);
+  const [stats, setStats] = useState({
+    totalUsers: 0,
+    totalCompanions: 0,
+    totalBookings: 0,
+    pendingVerifications: 0,
+    pendingReports: 0
+  });
+  const [users, setUsers] = useState([]);
+  const [verifications, setVerifications] = useState([]);
+  const [reports, setReports] = useState([]);
+  const [auditLogs] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  const handleReviewVerification = (userId, action) => {
-    setVerifications(prev => prev.filter(v => v.userId !== userId));
-    alert(`Verification ${action}ed for user ${userId}`);
+  const fetchData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [dashRes, usersRes, kycRes] = await Promise.all([
+        api.get("/admin/dashboard").catch(() => null),
+        api.get("/admin/users?limit=50").catch(() => null),
+        api.get("/kyc/all?limit=50").catch(() => null)
+      ]);
+
+      if (dashRes?.data) {
+        setStats({
+          totalUsers: dashRes.data.totalUsers || 0,
+          totalCompanions: dashRes.data.totalCompanions || 0,
+          totalBookings: dashRes.data.totalBookings || 0,
+          pendingVerifications: dashRes.data.pendingKyc || 0,
+          pendingReports: 0
+        });
+      }
+      if (usersRes?.data?.users) {
+        setUsers(
+          usersRes.data.users.map((u) => ({
+            ...u,
+            id: u._id || u.id,
+            status: u.isEmailVerified ? "ACTIVE" : "PENDING"
+          }))
+        );
+      }
+      if (kycRes?.data?.verifications) {
+        setVerifications(
+          kycRes.data.verifications.map((v) => ({
+            id: v._id,
+            userId: String(v.user?._id || v.user || ""),
+            documentType: v.documentType,
+            idNumberRedacted: v.documentNumber,
+            verifiedAge: v.dob ? Math.max(18, new Date().getFullYear() - new Date(v.dob).getFullYear()) : 18,
+            status: String(v.status || "PENDING").toLowerCase()
+          }))
+        );
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  const handleReviewVerification = async (verificationId, action) => {
+    const status = action === "verify" ? "VERIFIED" : "REJECTED";
+    try {
+      await api.patch(`/kyc/${verificationId}/review`, { status });
+      await fetchData();
+      alert(`Verification ${status}`);
+    } catch (err) {
+      alert(err.message || "Could not update verification.");
+    }
   };
 
   const handleResolveReport = (reportId, status) => {
-    setReports(prev => prev.map(r => r.id === reportId ? { ...r, status } : r));
-    alert(`Report marked as ${status}`);
+    setReports((prev) => prev.map((r) => (r.id === reportId ? { ...r, status } : r)));
   };
 
   return (
@@ -169,8 +178,8 @@ const AdminDashboard = () => {
                           <td>
                             {v.status === "pending" && (
                               <div className="d-flex gap-2">
-                                <button onClick={() => handleReviewVerification(v.userId, "verify")} className="btn btn-sm btn-success py-0 px-2">Approve</button>
-                                <button onClick={() => handleReviewVerification(v.userId, "reject")} className="btn btn-sm btn-danger py-0 px-2">Reject</button>
+                                <button onClick={() => handleReviewVerification(v.id, "verify")} className="btn btn-sm btn-success py-0 px-2">Approve</button>
+                                <button onClick={() => handleReviewVerification(v.id, "reject")} className="btn btn-sm btn-danger py-0 px-2">Reject</button>
                               </div>
                             )}
                           </td>

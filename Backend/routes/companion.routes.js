@@ -3,7 +3,7 @@ const router = express.Router();
 const {
   getAllCompanions, getAvailableNow, getCompanionById,
   createCompanion, updateCompanion, deleteCompanion,
-  addPhoto, deletePhoto
+  addPhoto, deletePhoto, getCompanionMoments
 } = require("../controllers/companion.controller");
 const { protect, optionalAuth, isAdmin } = require("../middleware/auth.middleware");
 const { validate, validators } = require("../middleware/validate.middleware");
@@ -11,6 +11,7 @@ const { validate, validators } = require("../middleware/validate.middleware");
 // Public (optional auth for personalization)
 router.get("/", optionalAuth, getAllCompanions);
 router.get("/available-now", optionalAuth, getAvailableNow);
+router.get("/moments", optionalAuth, getCompanionMoments);
 router.get("/:id", optionalAuth, getCompanionById);
 
 // Admin only

@@ -29,14 +29,17 @@ import {
 } from "react-icons/fi";
 import confetti from "canvas-confetti";
 import {
-  getCompanionById,
-  addPhotoToCompanion,
-  deletePhotoFromCompanion,
-  addMatch,
-  openOrCreateConversation,
-} from "../../utils/mockStorage";
+  fetchCompanionById,
+  addCompanionPhotoApi,
+  deleteCompanionPhotoApi,
+  createMatchApi,
+  openConversationApi,
+  normalizeCompanion
+} from "../../services/apiService";
+import { uploadImageToCloudinary } from "../../services/uploadService";
 import { calculateCompatibility } from "../../utils/compatibility";
 import { useAuth } from "../../context/AuthContext";
+import { useSocket } from "../../context/SocketContext";
 
 import CompanionBookingModal from "../../components/companion/CompanionBookingModal";
 import VoiceIntroPlayer from "../../components/audio/VoiceIntroPlayer";
@@ -48,8 +51,11 @@ const CompanionProfile = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user, isAuthenticated } = useAuth();
+  const { socket } = useSocket() || {};
 
   const [companion, setCompanion] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const [lightboxIdx, setLightboxIdx] = useState(null);
 
@@ -73,9 +79,34 @@ const CompanionProfile = () => {
   const compat = useMemo(() => calculateCompatibility(companion), [companion]);
 
   useEffect(() => {
-    const data = getCompanionById(id);
-    if (data) setCompanion(data);
+    let active = true;
+    setLoading(true);
+    fetchCompanionById(id)
+      .then((data) => {
+        if (active && data) setCompanion(data);
+      })
+      .catch(() => {
+        if (active) setCompanion(null);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [id]);
+
+  useEffect(() => {
+    if (!socket || !companion) return undefined;
+    const handleUpdated = (updated) => {
+      const norm = normalizeCompanion(updated);
+      if (norm && (norm._id === companion._id || norm.customId === companion.customId)) {
+        setCompanion(norm);
+      }
+    };
+    socket.on("companion:updated", handleUpdated);
+    return () => socket.off("companion:updated", handleUpdated);
+  }, [socket, companion?._id, companion?.customId]);
 
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
@@ -120,15 +151,19 @@ const CompanionProfile = () => {
   };
 
   /* ---------- actions ---------- */
-  const handleLike = () => {
+  const handleLike = async () => {
     if (!isAuthenticated) return navigate("/login");
-    addMatch(companion);
     try {
-      confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+      await createMatchApi(companion._id || companion.id);
+      try {
+        confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+      } catch (err) {
+        console.log(err);
+      }
+      showToast(`It's a match with ${companion.firstName}. You can chat now.`);
     } catch (err) {
-      console.log(err);
+      showToast(err.message || "Could not create match", "error");
     }
-    showToast(`It's a match with ${companion.firstName}. You can chat now.`);
   };
 
   const handleShare = async () => {
@@ -152,25 +187,45 @@ const CompanionProfile = () => {
     }
   };
 
-  const handleOpenChat = () => {
-    const convo = openOrCreateConversation(companion);
-    navigate(`/messages?convo=${convo.id}`);
+  const handleOpenChat = async () => {
+    if (!isAuthenticated) return navigate("/login");
+    try {
+      const convo = await openConversationApi(companion._id || companion.id);
+      navigate(`/messages?convo=${convo._id}`);
+    } catch (err) {
+      showToast(err.message || "Could not open chat", "error");
+    }
   };
 
-  const addPhoto = (value) => {
-    const updated = addPhotoToCompanion(ownerKey, value);
-    setCompanion({ ...updated });
-    setActivePhotoIdx((updated.photos?.length || 1) - 1);
-    closeSheet();
-    showToast("Photo added");
+  const addPhoto = async (value) => {
+    try {
+      const data = await addCompanionPhotoApi(companion._id || companion.id, value);
+      if (data?.companion) {
+        setCompanion(normalizeCompanion(data.companion));
+      } else if (data?.photos) {
+        setCompanion((prev) => ({ ...prev, photos: data.photos }));
+      }
+      setActivePhotoIdx((data?.photos?.length || 1) - 1);
+      closeSheet();
+      showToast("Photo added to database");
+    } catch (err) {
+      showToast(err.message || "Failed to add photo", "error");
+    }
   };
 
-  const handleFile = (e) => {
+  const handleFile = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => addPhoto(ev.target.result);
-    reader.readAsDataURL(file);
+    setUploadingPhoto(true);
+    try {
+      const uploaded = await uploadImageToCloudinary(file, "companions");
+      await addPhoto(uploaded.url);
+    } catch (err) {
+      showToast(err.message || "Upload failed", "error");
+    } finally {
+      setUploadingPhoto(false);
+      e.target.value = "";
+    }
   };
 
   const handleUrlSubmit = (e) => {
@@ -188,11 +243,19 @@ const CompanionProfile = () => {
     setConfirmBox({
       title: "Delete this photo?",
       message: "It will be removed from your public profile.",
-      onConfirm: () => {
-        const updated = deletePhotoFromCompanion(ownerKey, idx);
-        setCompanion({ ...updated });
-        setActivePhotoIdx(0);
-        showToast("Photo deleted");
+      onConfirm: async () => {
+        try {
+          const data = await deleteCompanionPhotoApi(companion._id || companion.id, idx);
+          if (data?.companion) {
+            setCompanion(normalizeCompanion(data.companion));
+          } else if (data?.photos) {
+            setCompanion((prev) => ({ ...prev, photos: data.photos }));
+          }
+          setActivePhotoIdx(0);
+          showToast("Photo deleted");
+        } catch (err) {
+          showToast(err.message || "Could not delete photo", "error");
+        }
       }
     });
   };
@@ -241,7 +304,18 @@ const CompanionProfile = () => {
     };
   }, [lightboxIdx, lbNext, lbPrev]);
 
-  /* ---------- not found ---------- */
+  /* ---------- loading / not found ---------- */
+  if (loading) {
+    return (
+      <div className="cp-root">
+        <div className="cp-card cp-notfound">
+          <div className="spinner-border text-danger" role="status" />
+          <p className="mt-2">Loading live companion profile...</p>
+        </div>
+      </div>
+    );
+  }
+
   if (!companion) {
     return (
       <div className="cp-root">
@@ -788,9 +862,9 @@ const CompanionProfile = () => {
                 <span className="cp-drop-icon">
                   <FiImage size={24} />
                 </span>
-                <strong>Choose a photo from your device</strong>
-                <small>JPG, PNG or WebP</small>
-                <input type="file" accept="image/*" onChange={handleFile} />
+                <strong>{uploadingPhoto ? "Uploading to Cloudinary..." : "Choose a photo from your device"}</strong>
+                <small>{uploadingPhoto ? "Please wait a moment" : "JPG, PNG or WebP"}</small>
+                <input type="file" accept="image/*" disabled={uploadingPhoto} onChange={handleFile} />
               </label>
             ) : (
               <form onSubmit={handleUrlSubmit}>

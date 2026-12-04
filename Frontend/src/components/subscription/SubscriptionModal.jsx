@@ -9,7 +9,7 @@ import {
   FiLock
 } from "react-icons/fi";
 import confetti from "canvas-confetti";
-import { getSubscription, saveSubscription } from "../../utils/mockStorage";
+import { fetchSubscriptionApi, activateSubscriptionApi } from "../../services/apiService";
 import "./SubscriptionModal.css";
 
 const PLANS = [
@@ -82,10 +82,11 @@ const PLANS = [
 ];
 
 const SubscriptionModal = ({ show, onHide, onSubscribed }) => {
-  const [currentSub, setCurrentSub] = useState(getSubscription());
+  const [currentSub, setCurrentSub] = useState({ planId: "free", planName: "Free Explorer", active: false });
   const [selectedPlanId, setSelectedPlanId] = useState("vip-gold");
   const [processing, setProcessing] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
   const [showAllPerks, setShowAllPerks] = useState(false);
   const [dragY, setDragY] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -100,8 +101,13 @@ const SubscriptionModal = ({ show, onHide, onSubscribed }) => {
     document.addEventListener("keydown", onKey);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    setCurrentSub(getSubscription());
     setSuccessMessage("");
+    setErrorMessage("");
+    fetchSubscriptionApi()
+      .then((sub) => {
+        if (sub) setCurrentSub(sub);
+      })
+      .catch(() => {});
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
@@ -135,25 +141,22 @@ const SubscriptionModal = ({ show, onHide, onSubscribed }) => {
     }
   };
 
-  const handleSubscribe = (e) => {
+  const handleSubscribe = async (e) => {
     e.preventDefault();
     setProcessing(true);
+    setErrorMessage("");
 
     const chosenPlan = PLANS.find((p) => p.id === selectedPlanId) || PLANS[1];
 
-    setTimeout(() => {
-      const updated = saveSubscription({
+    try {
+      const updated = await activateSubscriptionApi({
         planId: chosenPlan.id,
         planName: chosenPlan.name,
-        status: "ACTIVE",
         price: chosenPlan.price,
-        billingCycle: chosenPlan.period === "3 months" ? "Quarterly" : "Monthly",
-        validUntil: "2027-03-31",
-        benefits: chosenPlan.features
+        period: chosenPlan.period
       });
 
       setCurrentSub(updated);
-      setProcessing(false);
       setSuccessMessage(`🎉 ${chosenPlan.name} is now active! You can now connect and book companions with zero platform fees.`);
 
       try {
@@ -164,11 +167,14 @@ const SubscriptionModal = ({ show, onHide, onSubscribed }) => {
 
       if (onSubscribed) onSubscribed(updated);
 
-      // Smooth auto-close after celebration
       setTimeout(() => {
         if (onHide) onHide();
-      }, 1600);
-    }, 600);
+      }, 1500);
+    } catch (err) {
+      setErrorMessage(err.message || "Could not activate membership. Please log in and try again.");
+    } finally {
+      setProcessing(false);
+    }
   };
 
   const selectedPlanObj = PLANS.find((p) => p.id === selectedPlanId) || PLANS[1];

@@ -12,7 +12,7 @@ import {
 } from "react-icons/fi";
 import confetti from "canvas-confetti";
 import { checkProfanity } from "../../utils/profanityFilter";
-import { addReview } from "../../utils/mockStorage";
+import { createReviewApi } from "../../services/apiService";
 import { useAuth } from "../../context/AuthContext";
 import "./RateMeetupModal.css";
 
@@ -77,7 +77,7 @@ const RateMeetupModal = ({ show, onHide, booking, targetCompanion, onReviewSubmi
     );
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!comment.trim()) {
       setErrorMsg("Please write a few words about your friendly meetup.");
@@ -93,22 +93,13 @@ const RateMeetupModal = ({ show, onHide, booking, targetCompanion, onReviewSubmi
     setErrorMsg("");
 
     try {
-      const authorName = profile?.firstName
-        ? `${profile.firstName} ${profile.lastName || ""}`.trim()
-        : user?.name || "Client Friend";
-      const authorPhoto = profile?.photos?.[0] || user?.photoURL || "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200";
-
-      const newRev = addReview({
-        targetUserId: companion.userId || companion.id,
-        targetName: companion.firstName || "Companion",
-        authorId: user?.id || "user-client-01",
-        authorName,
-        authorPhoto,
-        authorRole: "CLIENT",
+      const targetCompanionId = companion._id || companion.id || companion.customId;
+      const result = await createReviewApi({
+        bookingId: booking?._id || undefined,
+        companionId: booking?._id ? undefined : targetCompanionId,
         rating,
         tags: selectedTags,
-        comment,
-        bookingId: booking?.id || null,
+        comment: comment.trim(),
         activity: booking?.activityName || "Companion Outing"
       });
 
@@ -119,7 +110,7 @@ const RateMeetupModal = ({ show, onHide, booking, targetCompanion, onReviewSubmi
       }
 
       setSubmitting(false);
-      if (onReviewSubmitted) onReviewSubmitted(newRev);
+      if (onReviewSubmitted) onReviewSubmitted(result?.review || result);
       onHide();
     } catch (err) {
       setSubmitting(false);

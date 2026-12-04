@@ -1,31 +1,86 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
   FiStar,
   FiCheckCircle,
   FiShield,
-  FiClock,
   FiMessageSquare,
-  FiPlus,
-  FiHeart
+  FiPlus
 } from "react-icons/fi";
-import { getReviewsForUser, getReviewsStats } from "../../utils/mockStorage";
+import { fetchCompanionReviewsApi } from "../../services/apiService";
+import { useSocket } from "../../context/SocketContext";
 import RateMeetupModal from "./RateMeetupModal";
 import "./ReviewsList.css";
 
 const ReviewsList = ({ targetUser, canRate = true }) => {
+  const { socket } = useSocket() || {};
   const [showRateModal, setShowRateModal] = useState(false);
-  const [refreshKey, setRefreshKey] = useState(0);
+  const [reviews, setReviews] = useState([]);
+  const [apiRating, setApiRating] = useState(null);
 
-  const userId = targetUser?.userId || targetUser?.id;
-  const reviews = getReviewsForUser(userId);
-  const stats = getReviewsStats(userId);
+  const companionId = targetUser?._id || targetUser?.id || targetUser?.customId;
+
+  const loadReviews = useCallback(async () => {
+    if (!companionId) return;
+    try {
+      const data = await fetchCompanionReviewsApi(companionId);
+      setReviews(data.reviews || []);
+      if (data.companionRating) setApiRating(data.companionRating);
+    } catch {
+      setReviews([]);
+    }
+  }, [companionId]);
+
+  useEffect(() => {
+    loadReviews();
+  }, [loadReviews]);
+
+  useEffect(() => {
+    if (!socket || !companionId) return undefined;
+    const handleNewReview = (payload) => {
+      if (payload?.companionId === companionId || payload?.companion?._id === companionId) {
+        loadReviews();
+      }
+    };
+    socket.on("review:created", handleNewReview);
+    return () => socket.off("review:created", handleNewReview);
+  }, [socket, companionId, loadReviews]);
+
+  const stats = useMemo(() => {
+    const count = reviews.length;
+    const breakdown = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+    const tagCounts = {};
+    let sum = 0;
+
+    reviews.forEach((r) => {
+      const star = Math.min(5, Math.max(1, Math.round(r.rating || 5)));
+      breakdown[star] += 1;
+      sum += Number(r.rating || 5);
+      (r.tags || []).forEach((t) => {
+        tagCounts[t] = (tagCounts[t] || 0) + 1;
+      });
+    });
+
+    const average =
+      count > 0
+        ? (sum / count).toFixed(1)
+        : apiRating
+        ? Number(apiRating).toFixed(1)
+        : "5.0";
+
+    const topTags = Object.entries(tagCounts)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 4)
+      .map(([tag]) => tag);
+
+    return { count, breakdown, average, topTags };
+  }, [reviews, apiRating]);
 
   const handleReviewAdded = () => {
-    setRefreshKey((k) => k + 1);
+    loadReviews();
   };
 
   return (
-    <div className="vrev-container" key={refreshKey}>
+    <div className="vrev-container">
       {/* Header with Title and "Rate" CTA */}
       <div className="vrev-header-row">
         <div>
@@ -100,53 +155,65 @@ const ReviewsList = ({ targetUser, canRate = true }) => {
             <p>No reviews yet. Be the first to share your experience with {targetUser?.firstName || "this friend"}!</p>
           </div>
         ) : (
-          reviews.map((rev) => (
-            <article key={rev.id} className="vrev-card">
-              <div className="vrev-card-head">
-                <img
-                  src={rev.authorPhoto || "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200"}
-                  alt={rev.authorName}
-                  className="vrev-card-avatar"
-                />
-                <div className="vrev-card-meta">
-                  <div className="vrev-card-name-row">
-                    <strong className="vrev-card-author">{rev.authorName}</strong>
-                    {rev.verifiedMeetup && (
+          reviews.map((rev) => {
+            const author =
+              rev.authorName ||
+              (rev.client?.firstName ? `${rev.client.firstName} ${rev.client.lastName || ""}`.trim() : null) ||
+              "Velora Member";
+            const authorPic =
+              rev.authorPhoto ||
+              rev.client?.photos?.[0] ||
+              "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200";
+            const dateStr = rev.createdAt
+              ? new Date(rev.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
+              : rev.date || "";
+
+            return (
+              <article key={rev._id || rev.id} className="vrev-card">
+                <div className="vrev-card-head">
+                  <img
+                    src={authorPic}
+                    alt={author}
+                    className="vrev-card-avatar"
+                  />
+                  <div className="vrev-card-meta">
+                    <div className="vrev-card-name-row">
+                      <strong className="vrev-card-author">{author}</strong>
                       <span className="vrev-verified-tag">
                         <FiCheckCircle size={11} /> Verified Outing
                       </span>
-                    )}
-                  </div>
-                  <span className="vrev-card-activity">
-                    {rev.activity} · {rev.date}
-                  </span>
-                </div>
-
-                <div className="vrev-card-stars">
-                  {[...Array(5)].map((_, i) => (
-                    <FiStar
-                      key={i}
-                      size={14}
-                      className={i < rev.rating ? "star-active" : "star-inactive"}
-                    />
-                  ))}
-                  <strong className="vrev-card-rating-num">{rev.rating}.0</strong>
-                </div>
-              </div>
-
-              {rev.tags && rev.tags.length > 0 && (
-                <div className="vrev-card-tags">
-                  {rev.tags.map((t, idx) => (
-                    <span key={idx} className="vrev-tag-pill">
-                      {t}
+                    </div>
+                    <span className="vrev-card-activity">
+                      {rev.activity || "Companion Outing"}{dateStr ? ` · ${dateStr}` : ""}
                     </span>
-                  ))}
-                </div>
-              )}
+                  </div>
 
-              <p className="vrev-card-comment">“{rev.comment}”</p>
-            </article>
-          ))
+                  <div className="vrev-card-stars">
+                    {[...Array(5)].map((_, i) => (
+                      <FiStar
+                        key={i}
+                        size={14}
+                        className={i < rev.rating ? "star-active" : "star-inactive"}
+                      />
+                    ))}
+                    <strong className="vrev-card-rating-num">{rev.rating}.0</strong>
+                  </div>
+                </div>
+
+                {rev.tags && rev.tags.length > 0 && (
+                  <div className="vrev-card-tags">
+                    {rev.tags.map((t, idx) => (
+                      <span key={idx} className="vrev-tag-pill">
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <p className="vrev-card-comment">“{rev.comment}”</p>
+              </article>
+            );
+          })
         )}
       </div>
 

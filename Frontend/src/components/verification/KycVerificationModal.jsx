@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import {
   FiShield,
   FiCheckCircle,
@@ -11,6 +11,8 @@ import {
 } from "react-icons/fi";
 import confetti from "canvas-confetti";
 import { useAuth } from "../../context/AuthContext";
+import { uploadImageToCloudinary } from "../../services/uploadService";
+import { submitKycApi } from "../../services/apiService";
 import "./KycVerificationModal.css";
 
 const KycVerificationModal = ({ show, onHide, onVerified }) => {
@@ -24,8 +26,11 @@ const KycVerificationModal = ({ show, onHide, onVerified }) => {
   const [dob, setDob] = useState("1998-06-15");
   const [frontImage, setFrontImage] = useState(null);
   const [selfieImage, setSelfieImage] = useState(null);
+  const [uploadingSide, setUploadingSide] = useState(null);
   const [step, setStep] = useState(1); // 1: Form, 2: Upload, 3: Verifying, 4: Success
   const [errorMsg, setErrorMsg] = useState("");
+  const frontInputRef = useRef(null);
+  const selfieInputRef = useRef(null);
 
   if (!show) return null;
 
@@ -83,41 +88,51 @@ const KycVerificationModal = ({ show, onHide, onVerified }) => {
     setStep(2);
   };
 
-  const handleSimulateUpload = (side) => {
-    if (side === "front") {
-      setFrontImage(
-        "https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=400&auto=format&fit=crop&q=80"
-      );
-    } else if (side === "selfie") {
-      setSelfieImage(
-        profile?.photos?.[0] ||
-          "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80"
-      );
+  const handleKycFileUpload = async (side, e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setErrorMsg("");
+    setUploadingSide(side);
+    try {
+      const uploaded = await uploadImageToCloudinary(file, "kyc");
+      if (side === "front") setFrontImage(uploaded.url);
+      if (side === "selfie") setSelfieImage(uploaded.url);
+    } catch (err) {
+      setErrorMsg(err.message || "Failed to upload image. Please try again.");
+    } finally {
+      setUploadingSide(null);
+      e.target.value = "";
     }
   };
 
-  const handleStartVerification = () => {
+  const handleStartVerification = async () => {
     setErrorMsg("");
+    if (!frontImage) {
+      setErrorMsg("Please upload the front image of your Government ID first.");
+      return;
+    }
     setStep(3); // Analyzing
 
-    setTimeout(() => {
-      // Complete verification
+    try {
+      const res = await submitKycApi({
+        fullName,
+        dob,
+        documentType: docType,
+        documentNumber: idNumber,
+        frontImage,
+        selfieImage: selfieImage || ""
+      });
+
       const masked = maskIdNumber(idNumber, docType);
       const kycRecord = {
-        verified: true,
+        verified: res?.verification?.status === "VERIFIED",
+        status: res?.verification?.status || "PENDING",
         docType,
         idNumberMasked: masked,
         fullName,
         verifiedAge: calculateAge(dob),
-        verifiedAt: new Date().toISOString(),
-        status: "APPROVED"
+        submittedAt: new Date().toISOString()
       };
-
-      try {
-        localStorage.setItem("velora_user_kyc", JSON.stringify(kycRecord));
-      } catch (e) {
-        /* ignore */
-      }
 
       setStep(4);
       try {
@@ -127,7 +142,10 @@ const KycVerificationModal = ({ show, onHide, onVerified }) => {
       }
 
       if (onVerified) onVerified(kycRecord);
-    }, 1800);
+    } catch (err) {
+      setStep(2);
+      setErrorMsg(err.message || "KYC submission failed. Please try again.");
+    }
   };
 
   return (
@@ -252,9 +270,32 @@ const KycVerificationModal = ({ show, onHide, onVerified }) => {
               </p>
             </div>
 
+            {errorMsg && (
+              <div className="vkyc-error-box">
+                <FiAlertCircle size={15} />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            <input
+              ref={frontInputRef}
+              type="file"
+              accept="image/*"
+              onChange={(e) => handleKycFileUpload("front", e)}
+              style={{ display: "none" }}
+            />
+            <input
+              ref={selfieInputRef}
+              type="file"
+              accept="image/*"
+              capture="user"
+              onChange={(e) => handleKycFileUpload("selfie", e)}
+              style={{ display: "none" }}
+            />
+
             <div className="vkyc-upload-grid">
               {/* Document Front Photo */}
-              <div className="vkyc-upload-box" onClick={() => handleSimulateUpload("front")}>
+              <div className="vkyc-upload-box" onClick={() => !uploadingSide && frontInputRef.current?.click()}>
                 {frontImage ? (
                   <div className="vkyc-preview-wrap">
                     <img src={frontImage} alt="ID Front" className="vkyc-preview-img" />
@@ -265,25 +306,29 @@ const KycVerificationModal = ({ show, onHide, onVerified }) => {
                 ) : (
                   <div className="vkyc-upload-placeholder">
                     <FiUploadCloud size={28} className="text-danger" />
-                    <span className="vkyc-upload-title">Front Side of {docType}</span>
+                    <span className="vkyc-upload-title">
+                      {uploadingSide === "front" ? "Uploading..." : `Front Side of ${docType}`}
+                    </span>
                     <span className="vkyc-upload-sub">Tap to upload or take photo</span>
                   </div>
                 )}
               </div>
 
               {/* Live Selfie */}
-              <div className="vkyc-upload-box" onClick={() => handleSimulateUpload("selfie")}>
+              <div className="vkyc-upload-box" onClick={() => !uploadingSide && selfieInputRef.current?.click()}>
                 {selfieImage ? (
                   <div className="vkyc-preview-wrap">
                     <img src={selfieImage} alt="Live Selfie" className="vkyc-preview-img" />
                     <span className="vkyc-uploaded-tag">
-                      <FiCheckCircle size={13} /> Selfie Verified
+                      <FiCheckCircle size={13} /> Selfie Uploaded
                     </span>
                   </div>
                 ) : (
                   <div className="vkyc-upload-placeholder">
                     <FiCamera size={28} className="text-danger" />
-                    <span className="vkyc-upload-title">Quick Face Selfie</span>
+                    <span className="vkyc-upload-title">
+                      {uploadingSide === "selfie" ? "Uploading..." : "Quick Face Selfie"}
+                    </span>
                     <span className="vkyc-upload-sub">Match face with ID document</span>
                   </div>
                 )}

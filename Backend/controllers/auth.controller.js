@@ -1,9 +1,40 @@
 const User = require("../models/User");
 const Wallet = require("../models/Wallet");
+const Companion = require("../models/Companion");
 const ApiError = require("../utils/ApiError");
 const ApiResponse = require("../utils/ApiResponse");
 const asyncHandler = require("../utils/asyncHandler");
 const logger = require("../utils/logger");
+const { ensureCloudinaryUrl } = require("../services/cloudinaryService");
+const { emitEvent } = require("../socket");
+
+const buildProfileFromUser = (user) => ({
+  userId: user._id,
+  firstName: user.firstName || "Member",
+  lastName: user.lastName || "",
+  phone: user.phone || "",
+  age: user.age || 24,
+  gender: user.gender || "FEMALE",
+  city: user.city || "Delhi NCR",
+  area: user.area || "Connaught Place",
+  bio: user.bio || "Velora verified member.",
+  occupation: user.occupation || "Professional",
+  hourlyRate: user.hourlyRate || 0,
+  availableNow: user.availableNow ?? true,
+  interests: user.interests?.length ? user.interests : ["Coffee", "Dining", "Walks"],
+  photos: user.photos?.length
+    ? user.photos
+    : ["https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=500"]
+});
+
+const formatUser = (user) => ({
+  id: user._id,
+  email: user.email,
+  role: user.role,
+  identityVerified: user.identityVerified,
+  kycStatus: user.kycStatus,
+  createdAt: user.createdAt
+});
 
 /** -------------------------------------------------------------------
  * Helper: generate token pair and set secure HttpOnly cookies
@@ -39,30 +70,91 @@ const issueTokens = async (user, res) => {
  * Public. Creates a new user + wallet.
  * ------------------------------------------------------------------ */
 const register = asyncHandler(async (req, res) => {
-  const { email, password, role = "CLIENT" } = req.body;
+  const {
+    email,
+    password,
+    role = "CLIENT",
+    firstName,
+    lastName,
+    phone,
+    age,
+    gender,
+    city,
+    area,
+    bio,
+    occupation,
+    hourlyRate,
+    interests,
+    photos,
+    isAdultConfirmed = true
+  } = req.body;
 
-  const existingUser = await User.findOne({ email });
+  const existingUser = await User.findOne({ email: email.toLowerCase().trim() });
   if (existingUser) {
     throw ApiError.conflict("An account with this email already exists.");
   }
 
-  const user = await User.create({ email, password, role });
+  let resolvedPhotos = Array.isArray(photos) && photos.length > 0
+    ? await Promise.all(photos.map((p) => ensureCloudinaryUrl(p, "profiles")))
+    : [
+        gender === "FEMALE"
+          ? "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=500"
+          : "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=500"
+      ];
+
+  const user = await User.create({
+    email: email.toLowerCase().trim(),
+    password,
+    role,
+    firstName: firstName?.trim() || "Member",
+    lastName: lastName?.trim() || "",
+    phone: phone?.trim() || "",
+    age: age ? Number(age) : 24,
+    gender: gender || "FEMALE",
+    city: city?.trim() || "Delhi NCR",
+    area: area?.trim() || "Connaught Place",
+    bio: bio?.trim() || "Velora verified member.",
+    occupation: occupation?.trim() || "Professional",
+    hourlyRate: hourlyRate ? Number(hourlyRate) : 0,
+    interests: Array.isArray(interests) && interests.length ? interests : ["Coffee", "Dining", "Walks"],
+    photos: resolvedPhotos,
+    isAdultConfirmed: Boolean(isAdultConfirmed)
+  });
 
   // Create wallet for this user
-  await Wallet.create({ user: user._id });
+  const wallet = await Wallet.create({ user: user._id, balance: 5000 });
+
+  // If registering as COMPANION, also create Companion profile
+  if (role === "COMPANION") {
+    const newCompanion = await Companion.create({
+      user: user._id,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      age: user.age,
+      gender: user.gender,
+      city: user.city,
+      area: user.area,
+      bio: user.bio.length >= 20 ? user.bio : "Friendly, verified companion available for coffee, dining, and events in Delhi NCR.",
+      occupation: user.occupation,
+      hourlyRate: user.hourlyRate >= 100 ? user.hourlyRate : 599,
+      interests: user.interests,
+      photos: user.photos,
+      availableNow: true
+    });
+    emitEvent("companion:updated", newCompanion.toObject());
+  }
 
   const { accessToken, refreshToken } = await issueTokens(user, res);
 
-  logger.success(`New user registered: ${email} [${role}]`);
+  logger.success(`New user registered in DB: ${email} [${role}]`);
 
   return ApiResponse.created(res, {
-    user: {
-      id: user._id,
-      email: user.email,
-      role: user.role,
-      identityVerified: user.identityVerified,
-      kycStatus: user.kycStatus,
-      createdAt: user.createdAt
+    user: formatUser(user),
+    profile: buildProfileFromUser(user),
+    wallet: {
+      balance: wallet.balance,
+      escrowLocked: wallet.escrowLocked,
+      currency: wallet.currency
     },
     accessToken,
     refreshToken
@@ -76,7 +168,7 @@ const register = asyncHandler(async (req, res) => {
 const login = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
 
-  const user = await User.findOne({ email }).select("+password");
+  const user = await User.findOne({ email: email.toLowerCase().trim() }).select("+password");
   if (!user) {
     throw ApiError.unauthorized("Invalid email or password.");
   }
@@ -86,18 +178,23 @@ const login = asyncHandler(async (req, res) => {
     throw ApiError.unauthorized("Invalid email or password.");
   }
 
+  const wallet = await Wallet.findOne({ user: user._id }).lean() || {
+    balance: 5000,
+    escrowLocked: 0,
+    currency: "INR"
+  };
+
   const { accessToken, refreshToken } = await issueTokens(user, res);
 
   logger.info(`User logged in: ${email} [${user.role}]`);
 
   return ApiResponse.ok(res, {
-    user: {
-      id: user._id,
-      email: user.email,
-      role: user.role,
-      identityVerified: user.identityVerified,
-      kycStatus: user.kycStatus,
-      createdAt: user.createdAt
+    user: formatUser(user),
+    profile: buildProfileFromUser(user),
+    wallet: {
+      balance: wallet.balance,
+      escrowLocked: wallet.escrowLocked,
+      currency: wallet.currency
     },
     accessToken,
     refreshToken
@@ -155,8 +252,73 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
  * Protected. Returns the authenticated user's profile.
  * ------------------------------------------------------------------ */
 const getMe = asyncHandler(async (req, res) => {
-  const user = await User.findById(req.user._id).lean();
-  return ApiResponse.ok(res, { user }, "User profile fetched.");
+  const [user, wallet] = await Promise.all([
+    User.findById(req.user._id).lean(),
+    Wallet.findOne({ user: req.user._id }).lean()
+  ]);
+  return ApiResponse.ok(res, {
+    user: formatUser(user),
+    profile: buildProfileFromUser(user),
+    wallet: wallet || { balance: 5000, escrowLocked: 0, currency: "INR" }
+  }, "User profile fetched.");
+});
+
+/** -------------------------------------------------------------------
+ * PATCH /api/v1/auth/me
+ * Protected. Updates the authenticated user's profile in MongoDB.
+ * ------------------------------------------------------------------ */
+const updateMe = asyncHandler(async (req, res) => {
+  const allowedFields = [
+    "firstName", "lastName", "phone", "age", "gender",
+    "city", "area", "bio", "occupation", "hourlyRate",
+    "availableNow", "interests", "photos"
+  ];
+  const updates = {};
+  for (const field of allowedFields) {
+    if (req.body[field] !== undefined) {
+      updates[field] = req.body[field];
+    }
+  }
+
+  if (Array.isArray(updates.photos)) {
+    updates.photos = await Promise.all(
+      updates.photos.map((p) => ensureCloudinaryUrl(p, "profiles"))
+    );
+  }
+
+  const user = await User.findByIdAndUpdate(
+    req.user._id,
+    { $set: updates },
+    { new: true, runValidators: true }
+  ).lean();
+
+  if (!user) throw ApiError.notFound("User not found.");
+
+  // Sync linked Companion document if present
+  const linkedCompanion = await Companion.findOne({ user: req.user._id });
+  if (linkedCompanion) {
+    const syncFields = [
+      "firstName", "lastName", "age", "gender", "city", "area",
+      "bio", "occupation", "hourlyRate", "availableNow", "interests", "photos"
+    ];
+    syncFields.forEach((f) => {
+      if (updates[f] !== undefined) {
+        if (f === "hourlyRate" && Number(updates[f]) < 100) return;
+        if (f === "photos" && (!Array.isArray(updates[f]) || updates[f].length === 0)) return;
+        linkedCompanion[f] = updates[f];
+      }
+    });
+    await linkedCompanion.save();
+    emitEvent("companion:updated", linkedCompanion.toObject());
+  }
+
+  const profile = buildProfileFromUser(user);
+  emitEvent("profile:updated", profile, `user:${req.user._id}`);
+
+  return ApiResponse.ok(res, {
+    user: formatUser(user),
+    profile
+  }, "Profile updated in database.");
 });
 
 /** -------------------------------------------------------------------
@@ -184,4 +346,4 @@ const changePassword = asyncHandler(async (req, res) => {
   return ApiResponse.ok(res, null, "Password changed successfully.");
 });
 
-module.exports = { register, login, logout, refreshAccessToken, getMe, changePassword };
+module.exports = { register, login, logout, refreshAccessToken, getMe, updateMe, changePassword };

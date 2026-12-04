@@ -12,7 +12,7 @@ const userSchema = new mongoose.Schema(
       lowercase: true,
       trim: true,
       match: [
-        /^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/,
+        /^\S+@\S+\.\S+$/,
         "Please provide a valid email address"
       ],
       index: true
@@ -27,6 +27,73 @@ const userSchema = new mongoose.Schema(
       type: String,
       enum: Object.values(ROLES),
       default: ROLES.CLIENT
+    },
+    firstName: {
+      type: String,
+      trim: true,
+      default: "Member"
+    },
+    lastName: {
+      type: String,
+      trim: true,
+      default: ""
+    },
+    phone: {
+      type: String,
+      trim: true,
+      default: ""
+    },
+    age: {
+      type: Number,
+      min: [18, "Must be at least 18 years old"],
+      default: 24
+    },
+    gender: {
+      type: String,
+      enum: ["FEMALE", "MALE", "OTHER"],
+      default: "FEMALE"
+    },
+    city: {
+      type: String,
+      trim: true,
+      default: "Delhi NCR"
+    },
+    area: {
+      type: String,
+      trim: true,
+      default: "Connaught Place"
+    },
+    bio: {
+      type: String,
+      trim: true,
+      default: "Velora verified member."
+    },
+    occupation: {
+      type: String,
+      trim: true,
+      default: "Professional"
+    },
+    hourlyRate: {
+      type: Number,
+      default: 0
+    },
+    availableNow: {
+      type: Boolean,
+      default: true
+    },
+    interests: {
+      type: [String],
+      default: ["Coffee", "Dining", "Walks"]
+    },
+    photos: {
+      type: [String],
+      default: [
+        "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=500"
+      ]
+    },
+    isAdultConfirmed: {
+      type: Boolean,
+      default: true
     },
     isEmailVerified: {
       type: Boolean,
@@ -60,11 +127,10 @@ const userSchema = new mongoose.Schema(
 );
 
 // Hash password before saving
-userSchema.pre("save", async function (next) {
-  if (!this.isModified("password")) return next();
+userSchema.pre("save", async function () {
+  if (!this.isModified("password")) return;
   const salt = await bcrypt.genSalt(12);
   this.password = await bcrypt.hash(this.password, salt);
-  next();
 });
 
 // Compare password

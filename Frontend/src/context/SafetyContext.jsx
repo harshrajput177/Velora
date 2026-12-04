@@ -1,9 +1,11 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { getStored, setStored, STORAGE_KEYS } from "../utils/mockStorage";
+import { useAuth } from "./AuthContext";
 
 const SafetyContext = createContext(null);
 
 export const SafetyProvider = ({ children }) => {
+  const { profile, user } = useAuth() || {};
   const [activeSession, setActiveSession] = useState(null);
   const [trustedContacts, setTrustedContacts] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -30,7 +32,7 @@ export const SafetyProvider = ({ children }) => {
       startTime: new Date().toISOString(),
       status: "ACTIVE",
       lastCheckIn: new Date().toISOString(),
-      firstName: "Kabir"
+      firstName: profile?.firstName || user?.email?.split("@")[0] || "Member"
     };
 
     setStored(STORAGE_KEYS.ACTIVE_SESSION, newSession);

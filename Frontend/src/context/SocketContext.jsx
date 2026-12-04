@@ -1,101 +1,91 @@
-import React, { createContext, useContext, useEffect, useState, useMemo } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
+import { io } from "socket.io-client";
 import { useAuth } from "./AuthContext";
-import { sendMockMessage, getStored, setStored, STORAGE_KEYS } from "../utils/mockStorage";
+import { STORAGE_KEYS } from "../utils/mockStorage";
+import { PRIMARY_SOCKET_URL, LOCAL_SOCKET_URL } from "../config/apiConfig";
 
 const SocketContext = createContext(null);
 
 export const SocketProvider = ({ children }) => {
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
+  const [socket, setSocket] = useState(null);
+  const [connected, setConnected] = useState(false);
+  const [onlineUsers, setOnlineUsers] = useState(new Set());
+  const [liveNotifications, setLiveNotifications] = useState([]);
+  const [socketUrl, setSocketUrl] = useState(PRIMARY_SOCKET_URL);
 
-  // Mock online users in Delhi NCR
-  const [onlineUsers, setOnlineUsers] = useState(
-    new Set([
-      "comp-ananya-01",
-      "comp-tanya-03",
-      "comp-meera-04",
-      "comp-aryan-02",
-      "comp-kabir-05"
-    ])
-  );
+  useEffect(() => {
+    const token = localStorage.getItem(STORAGE_KEYS.TOKEN);
 
-  const [liveNotifications, setLiveNotifications] = useState([
-    {
-      id: "n-1",
-      title: "Ananya viewed your profile",
-      time: "5m ago",
-      type: "view"
-    }
-  ]);
+    const s = io(socketUrl, {
+      auth: { token: token || "" },
+      withCredentials: true,
+      transports: ["websocket", "polling"],
+      reconnectionAttempts: 3,
+      reconnectionDelay: 1500
+    });
 
-  // Create client-side mock socket
-  const mockSocket = useMemo(() => {
-    const listeners = {};
+    s.on("connect", () => {
+      setConnected(true);
+    });
 
-    return {
-      connected: true,
-      on: (event, callback) => {
-        if (!listeners[event]) listeners[event] = [];
-        listeners[event].push(callback);
-      },
-      off: (event, callback) => {
-        if (!listeners[event]) return;
-        listeners[event] = listeners[event].filter(cb => cb !== callback);
-      },
-      emit: (event, data) => {
-        if (event === "chat:send" && data) {
-          // Echo sent message back to listeners
-          const newMsg = {
-            id: "msg-" + Date.now(),
-            senderId: data.senderId || user?.id || "user-client-01",
-            recipientId: data.recipientId,
-            text: data.text,
-            mediaUrl: data.mediaUrl,
-            mediaType: data.mediaType,
-            isEphemeral: data.isEphemeral,
-            ephemeralDuration: data.ephemeralDuration,
-            createdAt: new Date().toISOString()
-          };
+    s.on("connect_error", () => {
+      setConnected(false);
+      if (socketUrl === PRIMARY_SOCKET_URL && LOCAL_SOCKET_URL && LOCAL_SOCKET_URL !== PRIMARY_SOCKET_URL) {
+        s.disconnect();
+        setSocketUrl(LOCAL_SOCKET_URL);
+      }
+    });
 
-          if (data.conversationId) {
-            sendMockMessage(data.conversationId, newMsg);
-          }
+    s.on("disconnect", () => {
+      setConnected(false);
+    });
 
-          if (listeners["chat:receive"]) {
-            listeners["chat:receive"].forEach(cb => cb(newMsg));
-          }
+    s.on("users:online", (ids = []) => {
+      setOnlineUsers(new Set(ids));
+    });
 
-          // Companion friendly automated response after 1.5 seconds
-          if (data.recipientId && data.conversationId) {
-            setTimeout(() => {
-              const replies = [
-                "That sounds wonderful! Looking forward to it 😊",
-                "I'm free around that time! Let's definitely do this. ✨",
-                "Great! Blue Tokai / CyberHub is one of my favorite spots.",
-                "Awesome! See you soon. Take care! ❤️",
-                "Sounds like a plan! Let me know if you need any styling or venue tips."
-              ];
-              const replyText = replies[Math.floor(Math.random() * replies.length)];
-              const companionMsg = {
-                id: "msg-reply-" + Date.now(),
-                senderId: data.recipientId,
-                recipientId: data.senderId,
-                text: replyText,
-                createdAt: new Date().toISOString()
-              };
-              sendMockMessage(data.conversationId, companionMsg);
-              if (listeners["chat:receive"]) {
-                listeners["chat:receive"].forEach(cb => cb(companionMsg));
-              }
-            }, 1400);
-          }
-        }
-      },
-      disconnect: () => {}
+    const pushNotification = (title, type) => {
+      setLiveNotifications((prev) => [
+        {
+          id: `n-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          title,
+          time: "Just now",
+          type
+        },
+        ...prev.slice(0, 19)
+      ]);
     };
-  }, [user?.id]);
+
+    s.on("booking:created", (b) => {
+      pushNotification(`Booking confirmed with ${b?.companionName || "companion"}`, "booking");
+    });
+
+    s.on("date:created", () => {
+      pushNotification("New date invitation received", "date");
+    });
+
+    s.on("review:created", () => {
+      pushNotification("New verified review posted", "review");
+    });
+
+    s.on("chat:receive", (msg) => {
+      if (msg?.sender?._id !== user?.id && msg?.sender !== user?.id) {
+        pushNotification(`New message: ${msg?.text?.slice(0, 40) || "Photo"}`, "chat");
+      }
+    });
+
+    setSocket(s);
+
+    return () => {
+      s.disconnect();
+      setSocket(null);
+      setConnected(false);
+    };
+  }, [user?.id, isAuthenticated, socketUrl]);
 
   return (
-    <SocketContext.Provider value={{ socket: mockSocket, onlineUsers, liveNotifications }}>
+    <SocketContext.Provider value={{ socket, connected, onlineUsers, liveNotifications }}>
       {children}
     </SocketContext.Provider>
   );

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   FiHeart,
@@ -11,123 +11,68 @@ import {
   FiArrowRight
 } from "react-icons/fi";
 import confetti from "canvas-confetti";
-import { openOrCreateConversation } from "../../utils/mockStorage";
+import { fetchCompanionMoments, openConversationApi } from "../../services/apiService";
 import { useAuth } from "../../context/AuthContext";
 import "./SnapMomentsSection.css";
 
-export const SAMPLE_PHOTO_SNAPS = [
-  {
-    id: "snap-1",
-    companionId: "comp-ananya-01",
-    name: "Ananya",
-    gender: "FEMALE",
-    avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300",
-    photo: "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=800",
-    caption: "Iced Americano & aesthetic cafe corner at Blue Tokai CyberHub. Who's free for evening cafe talks? ☕✨",
-    location: "CyberHub, DLF Phase 2",
-    activity: "Coffee & Conversation",
-    activityId: "coffee",
-    time: "25m ago",
-    rate: 699,
-    likes: 342,
-    category: "coffee"
-  },
-  {
-    id: "snap-2",
-    companionId: "comp-tanya-03",
-    name: "Tanya",
-    gender: "FEMALE",
-    avatar: "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=300",
-    photo: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=800",
-    caption: "Wardrobe styling haul at DLF Mall of India! Trying out new festive silhouettes. Need shopping company? 🛍️💃",
-    location: "Sector 18, Noida",
-    activity: "Shopping & Styling",
-    activityId: "shopping",
-    time: "45m ago",
-    rate: 799,
-    likes: 489,
-    category: "shopping"
-  },
-  {
-    id: "snap-3",
-    companionId: "comp-aryan-02",
-    name: "Aryan",
-    gender: "MALE",
-    avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300",
-    photo: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=800",
-    caption: "Tailored charcoal blazer ready for tonight's corporate gala & dinner walk. Let's make an entrance! 👔🥂",
-    location: "Golf Course Road, Gurgaon",
-    activity: "Wedding & Plus-One",
-    activityId: "event",
-    time: "1h ago",
-    rate: 749,
-    likes: 295,
-    category: "event"
-  },
-  {
-    id: "snap-4",
-    companionId: "comp-meera-04",
-    name: "Meera",
-    gender: "FEMALE",
-    avatar: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=300",
-    photo: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800",
-    caption: "Quiet book corner reading Murakami at Select Citywalk Saket. Looking for calm mindful evening walks 📖🍃",
-    location: "Select Citywalk, Saket",
-    activity: "Quiet Walk & Talk",
-    activityId: "walk",
-    time: "2h ago",
-    rate: 499,
-    likes: 312,
-    category: "coffee"
-  },
-  {
-    id: "snap-5",
-    companionId: "comp-rohan-01",
-    name: "Rohan",
-    gender: "MALE",
-    avatar: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=300",
-    photo: "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=800",
-    caption: "Got extra tickets for the indie film premiere at Siri Fort tonight! Who wants to join for movie & dinner? 🎬🍿",
-    location: "Hauz Khas, Delhi",
-    activity: "Movie Night & Popcorn",
-    activityId: "movie",
-    time: "3h ago",
-    rate: 649,
-    likes: 278,
-    category: "movie"
-  },
-  {
-    id: "snap-6",
-    companionId: "comp-zoya-05",
-    name: "Zoya",
-    gender: "FEMALE",
-    avatar: "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=300",
-    photo: "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=800",
-    caption: "Golden hour rooftop table booked at Aerocity Worldmark. Looking forward to fine dining & cultured talks 🍷🌆",
-    location: "Aerocity, Delhi",
-    activity: "Romantic Fine Dining",
-    activityId: "dinner",
-    time: "3h ago",
-    rate: 899,
-    likes: 521,
-    category: "dinner"
-  }
-];
+const buildMomentFromCompanion = (c) => {
+  const mainPhoto = c.photos?.[1] || c.photos?.[0] || "";
+  const firstActivity = c.companionActivities?.[0] || "Coffee & Conversation";
+  const category = firstActivity.toLowerCase().includes("shop")
+    ? "shopping"
+    : firstActivity.toLowerCase().includes("movie")
+    ? "movie"
+    : firstActivity.toLowerCase().includes("dinner") || firstActivity.toLowerCase().includes("food")
+    ? "dinner"
+    : firstActivity.toLowerCase().includes("event") || firstActivity.toLowerCase().includes("music")
+    ? "event"
+    : "coffee";
 
-const SnapMomentsSection = ({ onOpenBookingModal }) => {
+  return {
+    id: `moment-${c._id || c.id}`,
+    companionId: c._id || c.id,
+    name: c.firstName,
+    gender: c.gender,
+    avatar: c.photos?.[0] || "",
+    photo: mainPhoto,
+    caption: c.bio,
+    location: `${c.area}, ${c.city}`,
+    activity: firstActivity,
+    activityId: category,
+    time: c.availableNow ? "Active now" : "Recently online",
+    rate: c.hourlyRate,
+    likes: Math.max(1, (c.reviewCount || 1) * 5),
+    category,
+    companion: c
+  };
+};
+
+const SnapMomentsSection = ({ onOpenBookingModal, companions = null }) => {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
   const [selectedCategory, setSelectedCategory] = useState("all");
-  const [likesState, setLikesState] = useState(() => {
-    const map = {};
-    SAMPLE_PHOTO_SNAPS.forEach((s) => (map[s.id] = { count: s.likes, liked: false }));
-    return map;
-  });
+  const [fetchedMoments, setFetchedMoments] = useState([]);
+  const [likesState, setLikesState] = useState({});
+
+  useEffect(() => {
+    if (Array.isArray(companions)) return;
+    fetchCompanionMoments()
+      .then((list) => setFetchedMoments(list))
+      .catch(() => setFetchedMoments([]));
+  }, [companions]);
+
+  const moments = useMemo(() => {
+    if (Array.isArray(companions)) {
+      return companions.slice(0, 10).map(buildMomentFromCompanion);
+    }
+    return fetchedMoments;
+  }, [companions, fetchedMoments]);
 
   const handleLike = (e, snapId) => {
     e.stopPropagation();
     setLikesState((prev) => {
-      const current = prev[snapId] || { count: 100, liked: false };
+      const base = moments.find((m) => m.id === snapId)?.likes || 10;
+      const current = prev[snapId] || { count: base, liked: false };
       const nextLiked = !current.liked;
       if (nextLiked) {
         try {
@@ -144,23 +89,23 @@ const SnapMomentsSection = ({ onOpenBookingModal }) => {
     });
   };
 
-  const handleChat = (e, snap) => {
+  const handleChat = async (e, snap) => {
     e.stopPropagation();
     if (!isAuthenticated) return navigate("/login");
-    const convo = openOrCreateConversation({
-      userId: snap.companionId,
-      id: snap.companionId,
-      firstName: snap.name,
-      photos: [snap.avatar, snap.photo],
-      area: snap.location
-    });
-    navigate(`/messages?convo=${convo.id}`);
+    try {
+      const convo = await openConversationApi(snap.companionId);
+      navigate(`/messages?convo=${convo._id}`);
+    } catch (err) {
+      alert(err.message || "Could not open chat.");
+    }
   };
 
-  const filteredSnaps = SAMPLE_PHOTO_SNAPS.filter((s) => {
+  const filteredSnaps = moments.filter((s) => {
     if (selectedCategory === "all") return true;
     return s.category === selectedCategory;
   });
+
+  if (moments.length === 0) return null;
 
   return (
     <section className="velora-photo-snaps-section py-4 my-2">

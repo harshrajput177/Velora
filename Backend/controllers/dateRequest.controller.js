@@ -4,6 +4,7 @@ const ApiError = require("../utils/ApiError");
 const ApiResponse = require("../utils/ApiResponse");
 const asyncHandler = require("../utils/asyncHandler");
 const { DATE_REQUEST_STATUS } = require("../config/constants");
+const { emitEvent } = require("../socket");
 
 /** -------------------------------------------------------------------
  * POST /api/v1/dates
@@ -38,20 +39,37 @@ const createDateRequest = asyncHandler(async (req, res) => {
     message: message || ""
   });
 
+  await dateRequest.populate("companion", "firstName photos area rating hourlyRate user");
+  emitEvent("date:created", dateRequest.toObject(), `user:${req.user._id}`);
+  if (companion.user) {
+    emitEvent("date:created", dateRequest.toObject(), `user:${companion.user}`);
+  }
+
   return ApiResponse.created(res, { dateRequest }, "Date request sent! The companion will respond shortly.");
 });
 
 /** -------------------------------------------------------------------
  * GET /api/v1/dates/my
- * Protected: CLIENT. All date requests sent by user.
+ * Protected. All date requests sent by user or received as a companion.
  * ------------------------------------------------------------------ */
 const getMyDateRequests = asyncHandler(async (req, res) => {
-  const requests = await DateRequest.find({ sender: req.user._id })
+  const myCompanions = await Companion.find({ user: req.user._id }).select("_id").lean();
+  const myCompIds = myCompanions.map((c) => c._id);
+
+  const requests = await DateRequest.find({
+    $or: [{ sender: req.user._id }, { companion: { $in: myCompIds } }]
+  })
     .sort({ createdAt: -1 })
     .populate("companion", "firstName photos area rating hourlyRate")
+    .populate("sender", "firstName lastName photos email")
     .lean();
 
-  return ApiResponse.ok(res, { requests }, "Date requests fetched.");
+  const formatted = requests.map((r) => ({
+    ...r,
+    isSender: r.sender?._id?.toString() === req.user._id.toString() || r.sender?.toString() === req.user._id.toString()
+  }));
+
+  return ApiResponse.ok(res, { requests: formatted }, "Date requests fetched.");
 });
 
 /** -------------------------------------------------------------------
@@ -72,6 +90,10 @@ const respondToDateRequest = asyncHandler(async (req, res) => {
 
   dateRequest.status = status;
   await dateRequest.save();
+  await dateRequest.populate("companion", "firstName photos area rating hourlyRate");
+
+  emitEvent("date:updated", dateRequest.toObject(), `user:${dateRequest.sender}`);
+  emitEvent("date:updated", dateRequest.toObject(), `user:${req.user._id}`);
 
   return ApiResponse.ok(
     res,

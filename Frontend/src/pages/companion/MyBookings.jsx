@@ -13,8 +13,9 @@ import {
   FiAlertTriangle,
   FiStar
 } from "react-icons/fi";
-import { getBookings, cancelBooking } from "../../utils/mockStorage";
+import { fetchBookingsApi, cancelBookingApi } from "../../services/apiService";
 import { useSafety } from "../../context/SafetyContext";
+import { useSocket } from "../../context/SocketContext";
 import RateMeetupModal from "../../components/reviews/RateMeetupModal";
 import "./MyBookings.css";
 
@@ -46,6 +47,7 @@ const getDateParts = (value) => {
 const MyBookings = () => {
   const navigate = useNavigate();
   const { startSession } = useSafety();
+  const { socket } = useSocket() || {};
 
   const [bookings, setBookings] = useState([]);
   const [filter, setFilter] = useState("ALL");
@@ -54,15 +56,34 @@ const MyBookings = () => {
   const [toast, setToast] = useState("");
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const loadBookings = () => {
+  const loadBookings = async () => {
     setIsRefreshing(true);
-    setBookings(getBookings());
-    setTimeout(() => setIsRefreshing(false), 500);
+    try {
+      const list = await fetchBookingsApi({ limit: 50 });
+      setBookings(list);
+    } catch {
+      setBookings([]);
+    } finally {
+      setIsRefreshing(false);
+    }
   };
 
   useEffect(() => {
     loadBookings();
   }, []);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+    const reload = () => loadBookings();
+    socket.on("booking:created", reload);
+    socket.on("booking:updated", reload);
+    socket.on("review:created", reload);
+    return () => {
+      socket.off("booking:created", reload);
+      socket.off("booking:updated", reload);
+      socket.off("review:created", reload);
+    };
+  }, [socket]);
 
   useEffect(() => {
     if (!toast) return;
@@ -86,11 +107,15 @@ const MyBookings = () => {
     [bookings]
   );
 
-  const confirmCancel = () => {
-    const updated = cancelBooking(cancelTarget.id);
-    setBookings(updated);
-    setCancelTarget(null);
-    setToast("Rental booking cancelled successfully.");
+  const confirmCancel = async () => {
+    try {
+      await cancelBookingApi(cancelTarget._id || cancelTarget.id);
+      await loadBookings();
+      setCancelTarget(null);
+      setToast("Rental booking cancelled successfully.");
+    } catch (err) {
+      setToast(err.message || "Could not cancel booking.");
+    }
   };
 
   const handleStartSafeTrack = async (booking) => {

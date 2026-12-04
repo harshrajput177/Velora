@@ -88,11 +88,10 @@ const bookingSchema = new mongoose.Schema(
 );
 
 // Auto-generate booking ID (e.g. BK-8492) before save if not present
-bookingSchema.pre("save", function (next) {
+bookingSchema.pre("save", function () {
   if (!this.bookingId) {
     this.bookingId = `BK-${Math.floor(1000 + Math.random() * 9000)}`;
   }
-  next();
 });
 
 module.exports = mongoose.model("Booking", bookingSchema);

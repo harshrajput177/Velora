@@ -4,6 +4,15 @@ const ApiError = require("../utils/ApiError");
 const ApiResponse = require("../utils/ApiResponse");
 const asyncHandler = require("../utils/asyncHandler");
 const { ROLES } = require("../config/constants");
+const { ensureCloudinaryUrl } = require("../services/cloudinaryService");
+const { emitEvent } = require("../socket");
+
+const findCompanionByIdOrCustom = async (id) => {
+  const isObjectId = /^[a-f\d]{24}$/i.test(id);
+  return isObjectId
+    ? await Companion.findById(id)
+    : await Companion.findOne({ customId: id });
+};
 
 /** -------------------------------------------------------------------
  * GET /api/v1/companions
@@ -170,6 +179,8 @@ const updateCompanion = asyncHandler(async (req, res) => {
 
   await companion.save();
 
+  emitEvent("companion:updated", companion.toObject());
+
   return ApiResponse.ok(res, { companion }, "Companion profile updated.");
 });
 
@@ -180,28 +191,32 @@ const updateCompanion = asyncHandler(async (req, res) => {
 const deleteCompanion = asyncHandler(async (req, res) => {
   const companion = await Companion.findByIdAndDelete(req.params.id);
   if (!companion) throw ApiError.notFound("Companion not found.");
+  emitEvent("companion:deleted", { id: req.params.id });
   return ApiResponse.ok(res, null, "Companion profile deleted.");
 });
 
 /** -------------------------------------------------------------------
  * POST /api/v1/companions/:id/photos
- * Protected: Companion or Admin. Add photo URL.
+ * Protected: Companion or Admin. Add photo URL (auto-uploads base64 to Cloudinary).
  * ------------------------------------------------------------------ */
 const addPhoto = asyncHandler(async (req, res) => {
   const { photoUrl } = req.body;
   if (!photoUrl) throw ApiError.badRequest("photoUrl is required.");
 
-  const companion = await Companion.findById(req.params.id);
+  const companion = await findCompanionByIdOrCustom(req.params.id);
   if (!companion) throw ApiError.notFound("Companion not found.");
 
   if (companion.photos.length >= 10) {
     throw ApiError.badRequest("Maximum 10 photos allowed per companion.");
   }
 
-  companion.photos.push(photoUrl);
+  const resolvedUrl = await ensureCloudinaryUrl(photoUrl, "companions");
+  companion.photos.push(resolvedUrl);
   await companion.save();
 
-  return ApiResponse.ok(res, { photos: companion.photos }, "Photo added successfully.");
+  emitEvent("companion:updated", companion.toObject());
+
+  return ApiResponse.ok(res, { photos: companion.photos, companion }, "Photo added successfully.");
 });
 
 /** -------------------------------------------------------------------
@@ -209,7 +224,7 @@ const addPhoto = asyncHandler(async (req, res) => {
  * Protected: Companion or Admin. Remove photo by index.
  * ------------------------------------------------------------------ */
 const deletePhoto = asyncHandler(async (req, res) => {
-  const companion = await Companion.findById(req.params.id);
+  const companion = await findCompanionByIdOrCustom(req.params.id);
   if (!companion) throw ApiError.notFound("Companion not found.");
 
   const idx = parseInt(req.params.photoIndex);
@@ -223,7 +238,55 @@ const deletePhoto = asyncHandler(async (req, res) => {
   companion.photos.splice(idx, 1);
   await companion.save();
 
-  return ApiResponse.ok(res, { photos: companion.photos }, "Photo deleted.");
+  emitEvent("companion:updated", companion.toObject());
+
+  return ApiResponse.ok(res, { photos: companion.photos, companion }, "Photo deleted.");
+});
+
+/** -------------------------------------------------------------------
+ * GET /api/v1/companions/moments
+ * Public. Live photo drops derived from real companions in MongoDB.
+ * ------------------------------------------------------------------ */
+const getCompanionMoments = asyncHandler(async (req, res) => {
+  const companions = await Companion.find({})
+    .sort({ availableNow: -1, updatedAt: -1 })
+    .limit(12)
+    .lean();
+
+  const moments = companions.map((c) => {
+    const mainPhoto = c.photos?.[1] || c.photos?.[0] || "";
+    const firstActivity = c.companionActivities?.[0] || "Coffee & Conversation";
+    const category = firstActivity.toLowerCase().includes("shop")
+      ? "shopping"
+      : firstActivity.toLowerCase().includes("movie")
+      ? "movie"
+      : firstActivity.toLowerCase().includes("dinner") || firstActivity.toLowerCase().includes("food")
+      ? "dinner"
+      : firstActivity.toLowerCase().includes("event") || firstActivity.toLowerCase().includes("music")
+      ? "event"
+      : "coffee";
+
+    return {
+      id: `moment-${c._id}`,
+      companionId: c._id,
+      customId: c.customId,
+      name: c.firstName,
+      gender: c.gender,
+      avatar: c.photos?.[0] || "",
+      photo: mainPhoto,
+      caption: c.bio,
+      location: `${c.area}, ${c.city}`,
+      activity: firstActivity,
+      activityId: category,
+      time: c.availableNow ? "Active now" : "Recently online",
+      rate: c.hourlyRate,
+      likes: Math.max(12, (c.reviewCount || 1) * 7),
+      category,
+      companion: c
+    };
+  });
+
+  return ApiResponse.ok(res, { moments }, "Live companion moments fetched.");
 });
 
 module.exports = {
@@ -234,5 +297,6 @@ module.exports = {
   updateCompanion,
   deleteCompanion,
   addPhoto,
-  deletePhoto
+  deletePhoto,
+  getCompanionMoments
 };

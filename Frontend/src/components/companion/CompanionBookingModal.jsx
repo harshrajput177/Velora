@@ -14,7 +14,11 @@ import {
   FiZap
 } from "react-icons/fi";
 import confetti from "canvas-confetti";
-import { saveBooking, openOrCreateConversation, getSubscription } from "../../utils/mockStorage";
+import {
+  createBookingApi,
+  openConversationApi,
+  fetchSubscriptionApi
+} from "../../services/apiService";
 import NearbyPlaces from "../nearby/NearbyPlaces";
 import SubscriptionModal from "../subscription/SubscriptionModal";
 import "./CompanionBookingModal.css";
@@ -61,9 +65,10 @@ const CompanionBookingModal = ({ show, onHide, companion, onSuccess }) => {
   const [notes, setNotes] = useState("");
   const [agreedSafety, setAgreedSafety] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [bookingError, setBookingError] = useState("");
   const [bookingSuccess, setBookingSuccess] = useState(null);
   const [showSubModal, setShowSubModal] = useState(false);
-  const [currentSub, setCurrentSub] = useState(getSubscription());
+  const [currentSub, setCurrentSub] = useState({ active: false });
 
   // Close on Escape and lock background scroll while the modal is open
   useEffect(() => {
@@ -74,7 +79,12 @@ const CompanionBookingModal = ({ show, onHide, companion, onSuccess }) => {
     document.addEventListener("keydown", onKey);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    setCurrentSub(getSubscription());
+    setBookingError("");
+    fetchSubscriptionApi()
+      .then((sub) => {
+        if (sub) setCurrentSub(sub);
+      })
+      .catch(() => {});
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
@@ -91,22 +101,19 @@ const CompanionBookingModal = ({ show, onHide, companion, onSuccess }) => {
   const basePrice = hourlyRate * duration;
   const location = companion.area || companion.city || "Delhi NCR";
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!agreedSafety || submitting) return;
 
     setSubmitting(true);
+    setBookingError("");
 
-    setTimeout(() => {
+    try {
       const selected = OCCASIONS.find((o) => o.id === occasion) || OCCASIONS[0];
-      const newBooking = {
-        id: "BK-" + Math.floor(1000 + Math.random() * 9000),
-        companionId: companion.userId || companion.id,
-        companionName: companion.firstName,
-        companionAge: companion.age,
-        companionPhoto: photo,
-        companionRate: hourlyRate,
-        companionArea: location,
+      const companionTargetId = companion._id || companion.id || companion.customId;
+
+      const newBooking = await createBookingApi({
+        companionId: companionTargetId,
         date,
         time,
         durationHours: duration,
@@ -114,15 +121,11 @@ const CompanionBookingModal = ({ show, onHide, companion, onSuccess }) => {
         activityId: occasion,
         venue,
         notes,
-        totalAmount: basePrice, // Companion's rental rate (Paid in hand directly)
-        platformFee: 0,
         paymentMethod: "Direct Cash/UPI in Hand",
-        status: "CONFIRMED",
-        createdAt: new Date().toISOString()
-      };
+        totalAmount: basePrice
+      });
 
-      saveBooking(newBooking);
-      openOrCreateConversation(companion);
+      await openConversationApi(companionTargetId).catch(() => {});
 
       try {
         confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } });
@@ -130,10 +133,13 @@ const CompanionBookingModal = ({ show, onHide, companion, onSuccess }) => {
         console.log("Confetti trigger:", err);
       }
 
-      setSubmitting(false);
       setBookingSuccess(newBooking);
       if (onSuccess) onSuccess(newBooking);
-    }, 600);
+    } catch (err) {
+      setBookingError(err.message || "Failed to confirm booking. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   function handleClose() {
@@ -429,6 +435,12 @@ const CompanionBookingModal = ({ show, onHide, companion, onSuccess }) => {
                     <FiShield size={14} /> I agree to Velora’s 18+ platonic companionship policy, meeting strictly at verified public venues, and paying {companion.firstName} {formatINR(basePrice)} directly in hand.
                   </span>
                 </label>
+
+                {bookingError && (
+                  <div className="alert alert-danger py-2 px-3 small rounded-3 mt-2 mb-0">
+                    {bookingError}
+                  </div>
+                )}
               </div>
 
               {/* Footer */}

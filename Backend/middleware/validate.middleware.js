@@ -82,7 +82,7 @@ const validators = {
     const { rating, comment } = req.body;
     const errs = [];
     if (!rating || isNaN(rating) || rating < 1 || rating > 5) errs.push("Rating must be between 1 and 5.");
-    if (!comment || comment.trim().length < 10) errs.push("Review comment must be at least 10 characters.");
+    if (!comment || comment.trim().length < 4) errs.push("Review comment must be at least 4 characters.");
     return errs;
   },
 
@@ -90,9 +90,12 @@ const validators = {
    * Message
    */
   sendMessage: (req) => {
-    const { text } = req.body;
+    const { text, mediaUrl, attachments } = req.body;
     const errs = [];
-    if (!text || text.trim().length === 0) errs.push("Message text is required.");
+    const hasMedia = Boolean(mediaUrl) || (Array.isArray(attachments) && attachments.length > 0);
+    if ((!text || text.trim().length === 0) && !hasMedia) {
+      errs.push("Message text or media attachment is required.");
+    }
     if (text && text.trim().length > 2000) errs.push("Message cannot exceed 2000 characters.");
     return errs;
   },
