@@ -48,10 +48,19 @@ const userSchema = new mongoose.Schema(
       min: [18, "Must be at least 18 years old"],
       default: 24
     },
+    dob: {
+      type: String,
+      default: ""
+    },
     gender: {
       type: String,
       enum: ["FEMALE", "MALE", "OTHER"],
       default: "FEMALE"
+    },
+    state: {
+      type: String,
+      trim: true,
+      default: ""
     },
     city: {
       type: String,

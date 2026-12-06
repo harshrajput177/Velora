@@ -5,6 +5,7 @@ const ApiResponse = require("../utils/ApiResponse");
 const asyncHandler = require("../utils/asyncHandler");
 const { DATE_REQUEST_STATUS } = require("../config/constants");
 const { emitEvent } = require("../socket");
+const { resolveCompanionById } = require("../utils/resolveCompanion");
 
 /** -------------------------------------------------------------------
  * POST /api/v1/dates
@@ -13,10 +14,7 @@ const { emitEvent } = require("../socket");
 const createDateRequest = asyncHandler(async (req, res) => {
   const { companionId, date, time, location, message } = req.body;
 
-  const isObjectId = /^[a-f\d]{24}$/i.test(companionId);
-  const companion = isObjectId
-    ? await Companion.findById(companionId)
-    : await Companion.findOne({ customId: companionId });
+  const companion = await resolveCompanionById(companionId);
 
   if (!companion) throw ApiError.notFound("Companion not found.");
 

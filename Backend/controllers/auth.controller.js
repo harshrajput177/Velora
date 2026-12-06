@@ -7,6 +7,7 @@ const asyncHandler = require("../utils/asyncHandler");
 const logger = require("../utils/logger");
 const { ensureCloudinaryUrl } = require("../services/cloudinaryService");
 const { emitEvent } = require("../socket");
+const { buildCompanionFromUser } = require("../utils/resolveCompanion");
 
 const buildProfileFromUser = (user) => ({
   userId: user._id,
@@ -14,7 +15,9 @@ const buildProfileFromUser = (user) => ({
   lastName: user.lastName || "",
   phone: user.phone || "",
   age: user.age || 24,
+  dob: user.dob || "",
   gender: user.gender || "FEMALE",
+  state: user.state || "",
   city: user.city || "Delhi NCR",
   area: user.area || "Connaught Place",
   bio: user.bio || "Velora verified member.",
@@ -78,7 +81,9 @@ const register = asyncHandler(async (req, res) => {
     lastName,
     phone,
     age,
+    dob,
     gender,
+    state,
     city,
     area,
     bio,
@@ -110,7 +115,9 @@ const register = asyncHandler(async (req, res) => {
     lastName: lastName?.trim() || "",
     phone: phone?.trim() || "",
     age: age ? Number(age) : 24,
+    dob: dob || "",
     gender: gender || "FEMALE",
+    state: state?.trim() || "",
     city: city?.trim() || "Delhi NCR",
     area: area?.trim() || "Connaught Place",
     bio: bio?.trim() || "Velora verified member.",
@@ -124,23 +131,9 @@ const register = asyncHandler(async (req, res) => {
   // Create wallet for this user
   const wallet = await Wallet.create({ user: user._id, balance: 5000 });
 
-  // If registering as COMPANION, also create Companion profile
-  if (role === "COMPANION") {
-    const newCompanion = await Companion.create({
-      user: user._id,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      age: user.age,
-      gender: user.gender,
-      city: user.city,
-      area: user.area,
-      bio: user.bio.length >= 20 ? user.bio : "Friendly, verified companion available for coffee, dining, and events in Delhi NCR.",
-      occupation: user.occupation,
-      hourlyRate: user.hourlyRate >= 100 ? user.hourlyRate : 599,
-      interests: user.interests,
-      photos: user.photos,
-      availableNow: true
-    });
+  // Create Companion card for every registered non-admin user so they appear on the platform
+  if (role !== "ADMIN") {
+    const newCompanion = await Companion.create(buildCompanionFromUser(user));
     emitEvent("companion:updated", newCompanion.toObject());
   }
 
@@ -269,8 +262,8 @@ const getMe = asyncHandler(async (req, res) => {
  * ------------------------------------------------------------------ */
 const updateMe = asyncHandler(async (req, res) => {
   const allowedFields = [
-    "firstName", "lastName", "phone", "age", "gender",
-    "city", "area", "bio", "occupation", "hourlyRate",
+    "firstName", "lastName", "phone", "age", "dob", "gender",
+    "state", "city", "area", "bio", "occupation", "hourlyRate",
     "availableNow", "interests", "photos"
   ];
   const updates = {};

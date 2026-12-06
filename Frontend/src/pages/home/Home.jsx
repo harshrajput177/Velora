@@ -308,7 +308,9 @@ const Home = () => {
       <div className="rg-ticker">
         <span className="rg-ticker-item">
           <span className="rg-pulse-dot" />
-          32 Companions Active Now in Delhi NCR
+          {loadingCompanions
+            ? "Connecting to live companions..."
+            : `${companions.filter((c) => c.availableNow).length} Companions Active Now`}
         </span>
         <span className="rg-ticker-item d-none d-md-inline-flex">
           <FiShield size={14} /> 100% 18+ ID Verified & Direct Connect

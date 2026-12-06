@@ -5,13 +5,9 @@ const ApiError = require("../utils/ApiError");
 const ApiResponse = require("../utils/ApiResponse");
 const asyncHandler = require("../utils/asyncHandler");
 const { emitEvent } = require("../socket");
+const { resolveCompanionById } = require("../utils/resolveCompanion");
 
-const resolveCompanion = async (companionId) => {
-  const isObjectId = /^[a-f\d]{24}$/i.test(companionId);
-  return isObjectId
-    ? await Companion.findById(companionId)
-    : await Companion.findOne({ customId: companionId });
-};
+const resolveCompanion = (companionId) => resolveCompanionById(companionId);
 
 /** -------------------------------------------------------------------
  * POST /api/v1/reviews

@@ -6,6 +6,7 @@ const ApiResponse = require("../utils/ApiResponse");
 const asyncHandler = require("../utils/asyncHandler");
 const { BOOKING_STATUS, ROLES } = require("../config/constants");
 const { emitEvent } = require("../socket");
+const { resolveCompanionById } = require("../utils/resolveCompanion");
 
 /** -------------------------------------------------------------------
  * POST /api/v1/bookings
@@ -18,11 +19,8 @@ const createBooking = asyncHandler(async (req, res) => {
     paymentMethod, totalAmount
   } = req.body;
 
-  // Validate companion exists
-  const isObjectId = /^[a-f\d]{24}$/i.test(companionId);
-  const companion = isObjectId
-    ? await Companion.findById(companionId)
-    : await Companion.findOne({ customId: companionId });
+  // Validate companion exists (supports Companion _id, customId, or User _id)
+  const companion = await resolveCompanionById(companionId);
 
   if (!companion) throw ApiError.notFound("Companion not found.");
   if (!companion.availableNow) {

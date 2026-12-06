@@ -4,17 +4,15 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import {
   FiMail,
-  FiLock,
   FiEye,
   FiEyeOff,
   FiArrowRight,
-  FiCheck,
   FiShield,
-  FiHeart
+  FiHeart,
+  FiMapPin,
+  FiCheckCircle,
+  FiAlertCircle
 } from "react-icons/fi";
-
-const COUPLE_HERO_IMAGE =
-  "https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=1200&auto=format&fit=crop&q=80";
 
 const Login = () => {
   const [loginId, setLoginId] = useState("");
@@ -22,21 +20,39 @@ const Login = () => {
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState({});
   const [errorMessage, setErrorMessage] = useState("");
 
   const { login } = useAuth();
   const navigate = useNavigate();
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const clearError = (key) =>
+    setErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
+
+  const validate = () => {
+    const e = {};
+    if (!loginId.trim()) e.loginId = "Enter your email address.";
+    if (!password) e.password = "Enter your password.";
+    return e;
+  };
+
+  const handleSubmit = async (ev) => {
+    ev.preventDefault();
     setErrorMessage("");
+
+    const e = validate();
+    setErrors(e);
+    if (Object.keys(e).length) return;
+
     setLoading(true);
     try {
-      await login(loginId, password);
+      await login(loginId.trim(), password);
       navigate("/");
     } catch (err) {
       setErrorMessage(
-        err.response?.data?.message || err.message || "Invalid credentials"
+        err.response?.data?.message ||
+          err.message ||
+          "We couldn't log you in. Check your email and password and try again."
       );
     } finally {
       setLoading(false);
@@ -45,10 +61,9 @@ const Login = () => {
 
   return (
     <div className="velora-auth-root">
-            <div className="auth-card-wrapper">
-        {/* ================= LEFT PHOTO HERO COLUMN ================= */}
+      <div className="auth-card-wrapper">
+        {/* ================= LEFT PHOTO COLUMN ================= */}
         <div className="auth-photo-col">
-          {/* Top Hanging Badge */}
           <div className="auth-crest-badge">
             <div className="auth-crest-heart-wrap">
               <FiHeart size={26} fill="rgba(255,255,255,0.25)" />
@@ -56,78 +71,95 @@ const Login = () => {
             <span className="auth-crest-title">Velora</span>
           </div>
 
-          {/* Seam Pill Tab (Desktop) */}
-          <Link to="/register" className="auth-seam-tab">
-            Sign up
-          </Link>
+          <Link to="/register" className="auth-seam-tab">Sign up</Link>
 
-          {/* Bottom Link in Photo (Desktop) */}
           <div className="auth-photo-footer">
-            <Link to="/register" className="btn-social-google text-decoration-none">
-              <span>Create a New Verified Account</span>
+            <h2 className="rg-photo-title">Good to see you again.</h2>
+            <ul className="rg-perks">
+              <li><FiShield size={16} /> <span>Every member is verified 18+</span></li>
+              <li><FiMapPin size={16} /> <span>Find people in your city</span></li>
+              <li><FiCheckCircle size={16} /> <span>SafeTrack™ keeps you covered</span></li>
+            </ul>
+            <Link to="/register" className="rg-photo-login">
+              New here? Create an account
             </Link>
           </div>
         </div>
 
         {/* ================= RIGHT FORM COLUMN ================= */}
         <div className="auth-form-col">
-          {/* Mobile Switch Tabs (Visible on Mobile) */}
           <div className="auth-mobile-tabs d-flex d-md-none">
             <span className="auth-mobile-tab-btn active">Log In</span>
             <Link to="/register" className="auth-mobile-tab-btn">Sign Up</Link>
           </div>
 
-          <h1 className="auth-heading">Welcome to Velora</h1>
-          <p className="auth-subheading">
-            Sign in to access your luxury adult social companionship concierge
-          </p>
+          <h1 className="auth-heading">Welcome back</h1>
+          <p className="auth-subheading">Log in to continue to your Velora account.</p>
 
           {errorMessage && (
-            <div className="alert alert-danger py-2 px-3 small rounded-3 mb-3 d-flex align-items-center gap-2">
-              <span>⚠️</span>
+            <div className="rg-alert" role="alert">
+              <FiAlertCircle size={16} />
               <span>{errorMessage}</span>
             </div>
           )}
 
-          <form onSubmit={handleSubmit}>
-            {/* EMAIL INPUT WITH ICON ON RIGHT */}
-            <div className="auth-field-group">
+          <form onSubmit={handleSubmit} noValidate>
+            {/* EMAIL */}
+            <div className={`auth-field-group rg-field ${errors.loginId ? "has-error" : ""}`}>
+              <label className="rg-label" htmlFor="lg-id">Email address</label>
               <div className="auth-field-wrapper">
                 <input
+                  id="lg-id"
                   type="text"
-                  required
-                  placeholder="Email Address *"
-                  value={loginId}
-                  onChange={(e) => setLoginId(e.target.value)}
-                  className="auth-input"
+                  inputMode="email"
                   autoComplete="username"
+                  autoFocus
+                  placeholder="you@example.com"
+                  value={loginId}
+                  onChange={(e) => { setLoginId(e.target.value); clearError("loginId"); }}
+                  className="auth-input"
+                  aria-invalid={!!errors.loginId}
+                  aria-describedby={errors.loginId ? "lg-id-error" : undefined}
                 />
                 <FiMail size={18} className="auth-field-icon" />
               </div>
+              {errors.loginId && (
+                <p className="rg-error" id="lg-id-error" role="alert">
+                  <FiAlertCircle size={13} /> {errors.loginId}
+                </p>
+              )}
             </div>
 
-            {/* PASSWORD INPUT WITH LOCK / EYE TOGGLE ON RIGHT */}
-            <div className="auth-field-group">
+            {/* PASSWORD */}
+            <div className={`auth-field-group rg-field ${errors.password ? "has-error" : ""}`}>
+              <label className="rg-label" htmlFor="lg-password">Password</label>
               <div className="auth-field-wrapper">
                 <input
+                  id="lg-password"
                   type={showPassword ? "text" : "password"}
-                  required
-                  placeholder="Password *"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="auth-input"
                   autoComplete="current-password"
+                  placeholder="Enter your password"
+                  value={password}
+                  onChange={(e) => { setPassword(e.target.value); clearError("password"); }}
+                  className="auth-input"
+                  aria-invalid={!!errors.password}
+                  aria-describedby={errors.password ? "lg-password-error" : undefined}
                 />
                 <button
                   type="button"
                   className="auth-eye-btn"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  tabIndex={-1}
-                  title={showPassword ? "Hide password" : "Show password"}
+                  onClick={() => setShowPassword((p) => !p)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
                 >
-                  {showPassword ? <FiEyeOff size={18} /> : <FiLock size={18} />}
+                  {showPassword ? <FiEyeOff size={18} /> : <FiEye size={18} />}
                 </button>
               </div>
+              {errors.password && (
+                <p className="rg-error" id="lg-password-error" role="alert">
+                  <FiAlertCircle size={13} /> {errors.password}
+                </p>
+              )}
             </div>
 
             {/* REMEMBER ME + FORGOT PASSWORD */}
@@ -142,33 +174,28 @@ const Login = () => {
               </label>
 
               <Link to="/contact" className="auth-forgot-link">
-                Forgot Password
+                Forgot password?
               </Link>
             </div>
 
-            {/* PRIMARY CTA BUTTON (Vibrant Coral/Rose Gradient) */}
-            <button
-              type="submit"
-              className="auth-btn-primary"
-              disabled={loading}
-            >
+            <button type="submit" className="auth-btn-primary" disabled={loading}>
               {loading ? (
-                "Authenticating..."
+                <>
+                  <span className="rg-spinner" aria-hidden="true" />
+                  <span>Logging in…</span>
+                </>
               ) : (
                 <>
-                  <span>Log In</span>
+                  <span>Log in</span>
                   <FiArrowRight size={18} />
                 </>
               )}
             </button>
           </form>
 
-          {/* BOTTOM FOOTER LINK */}
           <div className="auth-footer">
-            <span>New member?</span>
-            <Link to="/register" className="auth-footer-link">
-              Sign up
-            </Link>
+            <span>New to Velora?</span>
+            <Link to="/register" className="auth-footer-link">Create an account</Link>
           </div>
         </div>
       </div>

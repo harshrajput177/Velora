@@ -6,19 +6,20 @@ const asyncHandler = require("../utils/asyncHandler");
 const { ROLES } = require("../config/constants");
 const { ensureCloudinaryUrl } = require("../services/cloudinaryService");
 const { emitEvent } = require("../socket");
+const {
+  syncMissingUsersToCompanions,
+  resolveCompanionById
+} = require("../utils/resolveCompanion");
 
-const findCompanionByIdOrCustom = async (id) => {
-  const isObjectId = /^[a-f\d]{24}$/i.test(id);
-  return isObjectId
-    ? await Companion.findById(id)
-    : await Companion.findOne({ customId: id });
-};
+const findCompanionByIdOrCustom = async (id) => resolveCompanionById(id);
 
 /** -------------------------------------------------------------------
  * GET /api/v1/companions
  * Public. Paginated list with gender/area/available/search filters.
  * ------------------------------------------------------------------ */
 const getAllCompanions = asyncHandler(async (req, res) => {
+  await syncMissingUsersToCompanions();
+
   const {
     page = 1,
     limit = 12,
@@ -85,6 +86,8 @@ const getAllCompanions = asyncHandler(async (req, res) => {
  * Public. Only available companions, quick filter.
  * ------------------------------------------------------------------ */
 const getAvailableNow = asyncHandler(async (req, res) => {
+  await syncMissingUsersToCompanions();
+
   const companions = await Companion.find({ availableNow: true })
     .sort({ rating: -1 })
     .limit(20)
@@ -100,11 +103,8 @@ const getAvailableNow = asyncHandler(async (req, res) => {
  * ------------------------------------------------------------------ */
 const getCompanionById = asyncHandler(async (req, res) => {
   const { id } = req.params;
-
-  const isObjectId = /^[a-f\d]{24}$/i.test(id);
-  const companion = isObjectId
-    ? await Companion.findById(id).select("-__v").lean()
-    : await Companion.findOne({ customId: id }).select("-__v").lean();
+  const companionDoc = await resolveCompanionById(id);
+  const companion = companionDoc ? companionDoc.toObject() : null;
 
   if (!companion) {
     throw ApiError.notFound(`Companion with id '${id}' not found.`);
@@ -248,6 +248,8 @@ const deletePhoto = asyncHandler(async (req, res) => {
  * Public. Live photo drops derived from real companions in MongoDB.
  * ------------------------------------------------------------------ */
 const getCompanionMoments = asyncHandler(async (req, res) => {
+  await syncMissingUsersToCompanions();
+
   const companions = await Companion.find({})
     .sort({ availableNow: -1, updatedAt: -1 })
     .limit(12)

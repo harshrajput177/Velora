@@ -6,6 +6,7 @@ const ApiResponse = require("../utils/ApiResponse");
 const asyncHandler = require("../utils/asyncHandler");
 const { ensureCloudinaryUrl } = require("../services/cloudinaryService");
 const { emitEvent } = require("../socket");
+const { resolveCompanionById } = require("../utils/resolveCompanion");
 
 /** -------------------------------------------------------------------
  * POST /api/v1/messages/conversations
@@ -15,10 +16,7 @@ const openConversation = asyncHandler(async (req, res) => {
   const { companionId } = req.body;
   if (!companionId) throw ApiError.badRequest("companionId is required.");
 
-  const isObjectId = /^[a-f\d]{24}$/i.test(companionId);
-  const companion = isObjectId
-    ? await Companion.findById(companionId)
-    : await Companion.findOne({ customId: companionId });
+  const companion = await resolveCompanionById(companionId);
 
   if (!companion) throw ApiError.notFound("Companion not found.");
 

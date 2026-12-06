@@ -1,75 +1,300 @@
 import "./Auth.css";
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
+import { uploadImageToCloudinary } from "../../services/uploadService";
+import {
+  INDIA_STATES,
+  INDIA_STATES_AND_CITIES,
+  matchIndianState
+} from "../../constants/indiaLocations";
 import {
   FiUser,
   FiMail,
-  FiPhone,
   FiLock,
   FiEye,
   FiEyeOff,
   FiMapPin,
-  FiCalendar,
   FiArrowRight,
+  FiArrowLeft,
+  FiHeart,
+  FiNavigation,
+  FiCheck,
+  FiCheckCircle,
   FiShield,
-  FiHeart
+  FiAlertCircle,
+  FiCamera
 } from "react-icons/fi";
 
-const COUPLE_HERO_IMAGE =
-  "https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=1200&auto=format&fit=crop&q=80";
+const MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December"
+];
+
+const STEPS = ["Account", "About you", "Location"];
+const MIN_YEAR = 1945;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+const daysInMonth = (year, month) => new Date(year, month, 0).getDate(); // month: 1-12
+
+const calculateAgeFromDob = (dobStr) => {
+  if (!dobStr) return 0;
+  const birth = new Date(dobStr);
+  if (isNaN(birth.getTime())) return 0;
+  const today = new Date();
+  let age = today.getFullYear() - birth.getFullYear();
+  const m = today.getMonth() - birth.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
+  return age;
+};
+
+const getPasswordStrength = (pw) => {
+  if (!pw) return { score: 0, label: "" };
+  let score = 0;
+  if (pw.length >= 6) score++;
+  if (pw.length >= 10) score++;
+  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score++;
+  if (/\d/.test(pw) && /[^A-Za-z0-9]/.test(pw)) score++;
+  const labels = ["Too short", "Weak", "Okay", "Good", "Strong"];
+  return { score, label: pw.length < 6 ? labels[0] : labels[Math.max(score, 1)] };
+};
+
+/* Reusable field wrapper: visible label + hint + inline error */
+const Field = ({ id, label, optional, hint, error, children }) => (
+  <div className={`auth-field-group rg-field ${error ? "has-error" : ""}`}>
+    <label className="rg-label" htmlFor={id}>
+      {label}
+      {optional && <span className="rg-optional">Optional</span>}
+    </label>
+    {children}
+    {error ? (
+      <p className="rg-error" id={`${id}-error`} role="alert">
+        <FiAlertCircle size={13} /> {error}
+      </p>
+    ) : (
+      hint && <p className="rg-hint">{hint}</p>
+    )}
+  </div>
+);
 
 const Register = () => {
-  const [firstName, setFirstName] = useState("");
-  const [age, setAge] = useState(24);
-  const [gender, setGender] = useState("FEMALE");
+  const currentYear = new Date().getFullYear();
+  const maxAllowedYear = currentYear - 18;
+  const yearOptions = useMemo(() => {
+    const yrs = [];
+    for (let y = maxAllowedYear; y >= MIN_YEAR; y--) yrs.push(y);
+    return yrs;
+  }, [maxAllowedYear]);
+
+  const [step, setStep] = useState(0);
+
+  // Step 1
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [password, setPassword] = useState("Password@123");
-  const [area, setArea] = useState("CyberHub / DLF Phase 2");
-  const [city, setCity] = useState("Gurgaon");
-  const [isAdultConfirmed, setIsAdultConfirmed] = useState(true);
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+
+  // Step 2
+  const [firstName, setFirstName] = useState("");
+  const [gender, setGender] = useState("FEMALE");
+  const [photoUrl, setPhotoUrl] = useState("");
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [dobDay, setDobDay] = useState("");
+  const [dobMonth, setDobMonth] = useState("");
+  const [dobYear, setDobYear] = useState("");
+
+  // Step 3
+  const [locationMode, setLocationMode] = useState("manual");
+  const [stateName, setStateName] = useState("");
+  const [city, setCity] = useState("");
+  const [area, setArea] = useState("");
+  const [fetchingLocation, setFetchingLocation] = useState(false);
+  const [locationStatus, setLocationStatus] = useState("");
+  const [isAdultConfirmed, setIsAdultConfirmed] = useState(false);
+
+  const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
   const { register } = useAuth();
   const navigate = useNavigate();
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setErrorMessage("");
-    if (!isAdultConfirmed || Number(age) < 18) {
-      setErrorMessage("You must be at least 18 years of age to register on VELORA.");
+  const dob = useMemo(() => {
+    if (!dobDay || !dobMonth || !dobYear) return "";
+    return `${dobYear}-${String(dobMonth).padStart(2, "0")}-${String(dobDay).padStart(2, "0")}`;
+  }, [dobDay, dobMonth, dobYear]);
+
+  const computedAge = useMemo(() => calculateAgeFromDob(dob), [dob]);
+  const phoneDigits = phone.replace(/\D/g, "");
+  const strength = useMemo(() => getPasswordStrength(password), [password]);
+  const citySuggestions = useMemo(
+    () => INDIA_STATES_AND_CITIES[stateName] || [],
+    [stateName]
+  );
+  const dayCount = dobYear && dobMonth ? daysInMonth(Number(dobYear), Number(dobMonth)) : 31;
+
+  const clearError = (key) =>
+    setErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
+
+  /* ---------- DOB handlers (clamp day when month/year changes) ---------- */
+  const handleDobMonth = (val) => {
+    setDobMonth(val);
+    if (dobDay && dobYear && Number(dobDay) > daysInMonth(Number(dobYear), Number(val))) setDobDay("");
+    clearError("dob");
+  };
+  const handleDobYear = (val) => {
+    setDobYear(val);
+    if (dobDay && dobMonth && Number(dobDay) > daysInMonth(Number(val), Number(dobMonth))) setDobDay("");
+    clearError("dob");
+  };
+
+  /* ---------- Location ---------- */
+  const handleStateChange = (nextState) => {
+    setStateName(nextState);
+    setCity("");
+    setLocationStatus("");
+    clearError("stateName");
+  };
+
+  const handleFetchPresentLocation = () => {
+    setLocationStatus("");
+    if (!navigator.geolocation) {
+      setLocationStatus("Your browser doesn't support location. Please choose your State and City.");
       return;
     }
+    setFetchingLocation(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const { latitude, longitude } = pos.coords;
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}&addressdetails=1&accept-language=en`,
+            { headers: { Accept: "application/json" } }
+          );
+          if (!res.ok) throw new Error("Location lookup failed");
+          const data = await res.json();
+          const addr = data.address || {};
+
+          const detectedState = matchIndianState(addr.state || "");
+          const detectedCity =
+            addr.city || addr.town || addr.municipality || addr.state_district || addr.county || "";
+          const detectedArea =
+            addr.suburb || addr.neighbourhood || addr.city_district || addr.road || addr.village || "";
+
+          if (detectedState) setStateName(detectedState);
+          if (detectedCity) setCity(detectedCity);
+          if (detectedArea) setArea(detectedArea);
+
+          setLocationMode("gps");
+          setErrors((p) => ({ ...p, stateName: undefined, city: undefined }));
+          setLocationStatus("✓ Location found. You can edit any field below.");
+        } catch {
+          setLocationStatus("We couldn't read your address. Please choose your State and City.");
+        } finally {
+          setFetchingLocation(false);
+        }
+      },
+      (err) => {
+        setFetchingLocation(false);
+        setLocationStatus(
+          err.code === 1
+            ? "Location access was blocked. Please choose your State and City."
+            : "We couldn't get your location. Please choose your State and City."
+        );
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+  };
+
+  /* ---------- Validation per step ---------- */
+  const validateStep = (s) => {
+    const e = {};
+    if (s === 0) {
+      if (!EMAIL_RE.test(email.trim())) e.email = "Enter a valid email address, like name@example.com.";
+      if (phoneDigits && !/^[6-9]\d{9}$/.test(phoneDigits))
+        e.phone = "Enter a 10-digit Indian mobile number.";
+      if (password.length < 6) e.password = "Use at least 6 characters.";
+    }
+    if (s === 1) {
+      if (firstName.trim().length < 2) e.firstName = "Enter your first name.";
+      if (!dobDay || !dobMonth || !dobYear) e.dob = "Select your day, month and year of birth.";
+      else if (computedAge < 18) e.dob = "You must be 18 or older to join Velora.";
+    }
+    if (s === 2) {
+      if (!stateName) e.stateName = "Select your State or UT.";
+      if (!city.trim()) e.city = "Enter your city.";
+      if (!isAdultConfirmed) e.consent = "Please confirm you are 18+ and accept the Terms to continue.";
+    }
+    return e;
+  };
+
+  const goNext = () => {
+    const e = validateStep(step);
+    setErrors(e);
+    if (Object.keys(e).length === 0) {
+      setErrorMessage("");
+      setStep((s) => Math.min(s + 1, STEPS.length - 1));
+    }
+  };
+
+  const goBack = () => {
+    setErrors({});
+    setErrorMessage("");
+    setStep((s) => Math.max(s - 1, 0));
+  };
+
+  const handleSubmit = async (ev) => {
+    ev.preventDefault();
+    setErrorMessage("");
+
+    if (step < STEPS.length - 1) {
+      goNext();
+      return;
+    }
+
+    // Re-validate everything before sending
+    for (let s = 0; s < STEPS.length; s++) {
+      const e = validateStep(s);
+      if (Object.keys(e).length) {
+        setErrors(e);
+        setStep(s);
+        return;
+      }
+    }
+
     setLoading(true);
     try {
       await register({
-        email,
-        phone,
+        email: email.trim(),
+        phone: phoneDigits,
         password,
-        firstName,
-        age: Number(age),
+        firstName: firstName.trim(),
+        dob,
+        age: computedAge,
         gender,
-        area,
-        city,
+        state: stateName,
+        city: city.trim(),
+        area: area.trim() || city.trim(),
+        photos: photoUrl ? [photoUrl] : undefined,
         isAdultConfirmed
       });
       navigate("/");
     } catch (err) {
-      setErrorMessage(err.response?.data?.message || err.message);
+      setErrorMessage(
+        err.response?.data?.message || err.message || "Something went wrong. Please try again."
+      );
     } finally {
       setLoading(false);
     }
   };
 
+  const isLast = step === STEPS.length - 1;
+
   return (
     <div className="velora-auth-root">
-            <div className="auth-card-wrapper">
-        {/* ================= LEFT PHOTO HERO COLUMN ================= */}
+      <div className="auth-card-wrapper">
+        {/* ================= LEFT PHOTO COLUMN ================= */}
         <div className="auth-photo-col">
-          {/* Top Hanging Badge */}
           <div className="auth-crest-badge">
             <div className="auth-crest-heart-wrap">
               <FiHeart size={26} fill="rgba(255,255,255,0.25)" />
@@ -77,240 +302,412 @@ const Register = () => {
             <span className="auth-crest-title">Velora</span>
           </div>
 
-          {/* Seam Pill Tab (Desktop) */}
-          <Link to="/login" className="auth-seam-tab">
-            Log in
-          </Link>
+          <Link to="/login" className="auth-seam-tab">Log in</Link>
 
-          {/* Bottom Social Buttons in Photo (Desktop) */}
-          <div className="auth-photo-footer">
-            <button type="button" className="btn-social-fb" onClick={() => navigate("/login")}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
-              </svg>
-              <span>Sign up with Facebook</span>
-            </button>
-
-            <button type="button" className="btn-social-google" onClick={() => navigate("/login")}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#FFF"/>
-                <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#FFF"/>
-                <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" fill="#FFF"/>
-                <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" fill="#FFF"/>
-              </svg>
-              <span>Sign up with Google</span>
-            </button>
+          <div className="auth-photo-footer rg-photo-footer">
+            <h2 className="rg-photo-title">Good company, anywhere in India.</h2>
+            <ul className="rg-perks">
+              <li><FiShield size={16} /> <span>Every member is verified 18+</span></li>
+              <li><FiMapPin size={16} /> <span>Find people in your city</span></li>
+              <li><FiCheckCircle size={16} /> <span>SafeTrack™ keeps you covered</span></li>
+            </ul>
+            <Link to="/login" className="rg-photo-login">
+              Already a member? Log in
+            </Link>
           </div>
         </div>
 
         {/* ================= RIGHT FORM COLUMN ================= */}
-        <div className="auth-form-col">
-          {/* Mobile Switch Tabs */}
+        <div className="auth-form-col rg-form-col">
           <div className="auth-mobile-tabs d-flex d-md-none">
             <Link to="/login" className="auth-mobile-tab-btn">Log In</Link>
             <span className="auth-mobile-tab-btn active">Sign Up</span>
           </div>
 
-          <h1 className="auth-heading">Create Velora Account</h1>
-          <p className="auth-subheading">
-            Join India's premier social companionship & concierge network (Strictly 18+)
+          <h1 className="auth-heading">Create your account</h1>
+          <p className="auth-subheading rg-sub">
+            Takes about a minute. Velora is for adults aged 18 and over.
           </p>
 
+          {/* Progress */}
+          <ol className="rg-steps" aria-label="Sign up progress">
+            {STEPS.map((label, i) => (
+              <li
+                key={label}
+                className={`rg-step ${i === step ? "is-current" : ""} ${i < step ? "is-done" : ""}`}
+                aria-current={i === step ? "step" : undefined}
+              >
+                <span className="rg-step-dot">{i < step ? <FiCheck size={13} /> : i + 1}</span>
+                <span className="rg-step-label">{label}</span>
+              </li>
+            ))}
+          </ol>
+
           {errorMessage && (
-            <div className="alert alert-danger py-2 px-3 small rounded-3 mb-3 d-flex align-items-center gap-2">
-              <span>⚠️</span>
+            <div className="rg-alert" role="alert">
+              <FiAlertCircle size={16} />
               <span>{errorMessage}</span>
             </div>
           )}
 
-          <form onSubmit={handleSubmit}>
-            {/* FIRST NAME & AGE IN ONE ROW */}
-            <div className="row g-2 mb-2">
-              <div className="col-8">
-                <div className="auth-field-group mb-2">
+          <form onSubmit={handleSubmit} noValidate>
+            {/* ---------------- STEP 1: ACCOUNT ---------------- */}
+            {step === 0 && (
+              <div className="rg-panel" key="step-0">
+                <Field id="rg-email" label="Email address" error={errors.email}>
                   <div className="auth-field-wrapper">
                     <input
-                      type="text"
-                      required
-                      placeholder="First Name *"
-                      value={firstName}
-                      onChange={(e) => setFirstName(e.target.value)}
+                      id="rg-email"
+                      type="email"
+                      inputMode="email"
+                      autoComplete="email"
+                      autoFocus
+                      placeholder="you@example.com"
+                      value={email}
+                      onChange={(e) => { setEmail(e.target.value); clearError("email"); }}
                       className="auth-input"
+                      aria-invalid={!!errors.email}
+                      aria-describedby={errors.email ? "rg-email-error" : undefined}
+                    />
+                    <FiMail size={18} className="auth-field-icon" />
+                  </div>
+                </Field>
+
+                <Field
+                  id="rg-phone"
+                  label="Mobile number"
+                  optional
+                  hint="Used for SafeTrack™ SMS alerts."
+                  error={errors.phone}
+                >
+                  <div className="rg-phone-wrap">
+                    <span className="rg-phone-prefix">+91</span>
+                    <input
+                      id="rg-phone"
+                      type="tel"
+                      inputMode="numeric"
+                      autoComplete="tel-national"
+                      maxLength={10}
+                      placeholder="98765 43210"
+                      value={phone}
+                      onChange={(e) => { setPhone(e.target.value.replace(/\D/g, "")); clearError("phone"); }}
+                      className="auth-input rg-phone-input"
+                      aria-invalid={!!errors.phone}
+                      aria-describedby={errors.phone ? "rg-phone-error" : undefined}
+                    />
+                  </div>
+                </Field>
+
+                <Field id="rg-password" label="Password" error={errors.password}>
+                  <div className="auth-field-wrapper">
+                    <input
+                      id="rg-password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      placeholder="At least 6 characters"
+                      value={password}
+                      onChange={(e) => { setPassword(e.target.value); clearError("password"); }}
+                      className="auth-input"
+                      aria-invalid={!!errors.password}
+                      aria-describedby={errors.password ? "rg-password-error" : undefined}
+                    />
+                    <button
+                      type="button"
+                      className="auth-eye-btn"
+                      onClick={() => setShowPassword((p) => !p)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      aria-pressed={showPassword}
+                    >
+                      {showPassword ? <FiEyeOff size={18} /> : <FiEye size={18} />}
+                    </button>
+                  </div>
+                  {password && (
+                    <div className="rg-strength" aria-live="polite">
+                      <div className="rg-strength-bars">
+                        {[1, 2, 3, 4].map((n) => (
+                          <span
+                            key={n}
+                            className={`rg-strength-bar ${strength.score >= n && password.length >= 6 ? `lvl-${strength.score}` : ""}`}
+                          />
+                        ))}
+                      </div>
+                      <span className="rg-strength-label">{strength.label}</span>
+                    </div>
+                  )}
+                </Field>
+              </div>
+            )}
+
+            {/* ---------------- STEP 2: ABOUT YOU ---------------- */}
+            {step === 1 && (
+              <div className="rg-panel" key="step-1">
+                <Field id="rg-firstname" label="First name" error={errors.firstName}>
+                  <div className="auth-field-wrapper">
+                    <input
+                      id="rg-firstname"
+                      type="text"
+                      autoComplete="given-name"
+                      autoFocus
+                      placeholder="What should we call you?"
+                      value={firstName}
+                      onChange={(e) => { setFirstName(e.target.value); clearError("firstName"); }}
+                      className="auth-input"
+                      aria-invalid={!!errors.firstName}
+                      aria-describedby={errors.firstName ? "rg-firstname-error" : undefined}
                     />
                     <FiUser size={18} className="auth-field-icon" />
                   </div>
-                </div>
-              </div>
-              <div className="col-4">
-                <div className="auth-field-group mb-2">
-                  <div className="auth-field-wrapper">
-                    <input
-                      type="number"
-                      min={18}
-                      max={99}
-                      required
-                      placeholder="Age (18+) *"
-                      value={age}
-                      onChange={(e) => setAge(e.target.value)}
-                      className="auth-input"
+                </Field>
+
+                <div className="auth-field-group rg-field">
+                  <span className="rg-label">Profile photo (optional)</span>
+                  <label
+                    className="d-flex align-items-center gap-3 p-2 rounded-3 border bg-light"
+                    style={{ cursor: uploadingPhoto ? "not-allowed" : "pointer" }}
+                  >
+                    <img
+                      src={
+                        photoUrl ||
+                        (gender === "MALE"
+                          ? "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200"
+                          : "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200")
+                      }
+                      alt="Profile preview"
+                      className="rounded-circle object-fit-cover"
+                      style={{ width: 48, height: 48, border: "2px solid #E11D48" }}
                     />
-                    <FiCalendar size={18} className="auth-field-icon" />
+                    <div className="flex-grow-1">
+                      <strong className="d-block small text-dark">
+                        {uploadingPhoto
+                          ? "Uploading to Cloudinary..."
+                          : photoUrl
+                          ? "Photo uploaded ✓ (Tap to change)"
+                          : "Upload your profile photo"}
+                      </strong>
+                      <small className="text-muted">Shown on Home &amp; Discover cards</small>
+                    </div>
+                    <FiCamera size={18} className="text-danger me-2" />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={uploadingPhoto}
+                      style={{ display: "none" }}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        setUploadingPhoto(true);
+                        setErrorMessage("");
+                        try {
+                          const uploaded = await uploadImageToCloudinary(file, "profiles");
+                          setPhotoUrl(uploaded.url);
+                        } catch (err) {
+                          setErrorMessage(err.message || "Photo upload failed.");
+                        } finally {
+                          setUploadingPhoto(false);
+                          e.target.value = "";
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+
+                <div className="auth-field-group rg-field">
+                  <span className="rg-label" id="rg-gender-label">I am</span>
+                  <div className="rg-seg" role="radiogroup" aria-labelledby="rg-gender-label">
+                    {[
+                      ["FEMALE", "Woman"],
+                      ["MALE", "Man"],
+                      ["OTHER", "Other"]
+                    ].map(([val, text]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        role="radio"
+                        aria-checked={gender === val}
+                        className={`rg-seg-btn ${gender === val ? "is-active" : ""}`}
+                        onClick={() => setGender(val)}
+                      >
+                        {text}
+                      </button>
+                    ))}
                   </div>
                 </div>
-              </div>
-            </div>
 
-            {/* GENDER IDENTITY */}
-            <div className="auth-field-group">
-              <div className="auth-field-wrapper">
-                <select
-                  value={gender}
-                  onChange={(e) => setGender(e.target.value)}
-                  className="auth-select"
+                <Field
+                  id="rg-dob-day"
+                  label="Date of birth"
+                  hint="Required to verify you are 18 or older."
+                  error={errors.dob}
                 >
-                  <option value="FEMALE">Girlfriend (Female)</option>
-                  <option value="MALE">Boyfriend (Male)</option>
-                  <option value="NON_BINARY">Non-Binary</option>
-                </select>
-                <FiUser size={18} className="auth-field-icon" />
+                  <div className="rg-dob-row" role="group" aria-label="Date of birth">
+                    <select
+                      id="rg-dob-day"
+                      className="auth-select rg-select"
+                      value={dobDay}
+                      onChange={(e) => { setDobDay(e.target.value); clearError("dob"); }}
+                      aria-label="Day"
+                      aria-invalid={!!errors.dob}
+                    >
+                      <option value="">Day</option>
+                      {Array.from({ length: dayCount }, (_, i) => i + 1).map((d) => (
+                        <option key={d} value={d}>{d}</option>
+                      ))}
+                    </select>
+                    <select
+                      className="auth-select rg-select"
+                      value={dobMonth}
+                      onChange={(e) => handleDobMonth(e.target.value)}
+                      aria-label="Month"
+                      aria-invalid={!!errors.dob}
+                    >
+                      <option value="">Month</option>
+                      {MONTHS.map((m, i) => (
+                        <option key={m} value={i + 1}>{m}</option>
+                      ))}
+                    </select>
+                    <select
+                      className="auth-select rg-select"
+                      value={dobYear}
+                      onChange={(e) => handleDobYear(e.target.value)}
+                      aria-label="Year"
+                      aria-invalid={!!errors.dob}
+                    >
+                      <option value="">Year</option>
+                      {yearOptions.map((y) => (
+                        <option key={y} value={y}>{y}</option>
+                      ))}
+                    </select>
+                  </div>
+                  {dob && (
+                    <span className={`auth-age-pill rg-age ${computedAge >= 18 ? "is-valid" : "is-invalid"}`}>
+                      {computedAge >= 18 ? `${computedAge} years old` : "Under 18"}
+                    </span>
+                  )}
+                </Field>
               </div>
-            </div>
+            )}
 
-            {/* EMAIL ADDRESS */}
-            <div className="auth-field-group">
-              <div className="auth-field-wrapper">
-                <input
-                  type="email"
-                  required
-                  placeholder="Email Address *"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="auth-input"
-                />
-                <FiMail size={18} className="auth-field-icon" />
-              </div>
-            </div>
-
-            {/* MOBILE NUMBER */}
-            <div className="auth-field-group">
-              <div className="auth-field-wrapper">
-                <input
-                  type="tel"
-                  placeholder="Mobile (for SafeTrack™ SMS) *"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="auth-input"
-                />
-                <FiPhone size={18} className="auth-field-icon" />
-              </div>
-            </div>
-
-            {/* PASSWORD WITH EYE TOGGLE */}
-            <div className="auth-field-group">
-              <div className="auth-field-wrapper">
-                <input
-                  type={showPassword ? "text" : "password"}
-                  required
-                  placeholder="Password *"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="auth-input"
-                />
+            {/* ---------------- STEP 3: LOCATION ---------------- */}
+            {step === 2 && (
+              <div className="rg-panel" key="step-2">
                 <button
                   type="button"
-                  className="auth-eye-btn"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  tabIndex={-1}
-                  title={showPassword ? "Hide password" : "Show password"}
+                  onClick={handleFetchPresentLocation}
+                  disabled={fetchingLocation}
+                  className={`rg-gps-btn ${locationMode === "gps" ? "is-active" : ""}`}
                 >
-                  {showPassword ? <FiEyeOff size={18} /> : <FiLock size={18} />}
+                  <FiNavigation size={16} className={fetchingLocation ? "auth-spin" : ""} />
+                  <span>{fetchingLocation ? "Finding your location…" : "Use my current location"}</span>
                 </button>
+
+                {locationStatus && (
+                  <div
+                    className={`auth-loc-status ${locationStatus.startsWith("✓") ? "is-ok" : "is-warn"}`}
+                    role="status"
+                  >
+                    {locationStatus.startsWith("✓") && <FiCheckCircle size={13} />}
+                    <span>{locationStatus}</span>
+                  </div>
+                )}
+
+                <div className="rg-or"><span>or choose manually</span></div>
+
+                <div className="rg-two-col">
+                  <Field id="rg-state" label="State / UT" error={errors.stateName}>
+                    <select
+                      id="rg-state"
+                      value={stateName}
+                      onChange={(e) => handleStateChange(e.target.value)}
+                      className="auth-select rg-select"
+                      aria-invalid={!!errors.stateName}
+                    >
+                      <option value="">Select State / UT</option>
+                      {INDIA_STATES.map((st) => (
+                        <option key={st} value={st}>{st}</option>
+                      ))}
+                    </select>
+                  </Field>
+
+                  <Field id="rg-city" label="City" error={errors.city}>
+                    <input
+                      id="rg-city"
+                      type="text"
+                      list="velora-india-cities"
+                      autoComplete="address-level2"
+                      placeholder={stateName ? "Type or pick a city" : "Pick a state first"}
+                      value={city}
+                      onChange={(e) => { setCity(e.target.value); clearError("city"); }}
+                      className="auth-input rg-input"
+                      aria-invalid={!!errors.city}
+                    />
+                    <datalist id="velora-india-cities">
+                      {citySuggestions.map((c) => (
+                        <option key={c} value={c} />
+                      ))}
+                    </datalist>
+                  </Field>
+                </div>
+
+                <Field id="rg-area" label="Area / locality" optional>
+                  <input
+                    id="rg-area"
+                    type="text"
+                    placeholder="e.g. Indiranagar, Bandra West"
+                    value={area}
+                    onChange={(e) => setArea(e.target.value)}
+                    className="auth-input rg-input"
+                  />
+                </Field>
+
+                <div className={`rg-consent ${errors.consent ? "has-error" : ""}`}>
+                  <label className="auth-checkbox-wrap rg-consent-label">
+                    <input
+                      type="checkbox"
+                      checked={isAdultConfirmed}
+                      onChange={(e) => { setIsAdultConfirmed(e.target.checked); clearError("consent"); }}
+                    />
+                    <span>
+                      I confirm I am at least 18 years old and agree to Velora's{" "}
+                      <Link to="/terms" target="_blank" className="rg-link">Terms</Link> and{" "}
+                      <Link to="/privacy" target="_blank" className="rg-link">Privacy Policy</Link>.
+                    </span>
+                  </label>
+                  {errors.consent && (
+                    <p className="rg-error" role="alert">
+                      <FiAlertCircle size={13} /> {errors.consent}
+                    </p>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
 
-            {/* PRIMARY NCR REGION */}
-            <div className="auth-field-group">
-              <div className="auth-field-wrapper">
-                <select
-                  value={area}
-                  onChange={(e) => setArea(e.target.value)}
-                  className="auth-select"
-                >
-                  <option value="CyberHub / DLF Phase 2">CyberHub / DLF Phase 2 (Gurgaon)</option>
-                  <option value="Connaught Place">Connaught Place (Delhi)</option>
-                  <option value="Hauz Khas Village">Hauz Khas Village (Delhi)</option>
-                  <option value="Sector 18 (DLF Mall)">Sector 18 DLF Mall (Noida)</option>
-                  <option value="Saket">Saket / Select Citywalk (Delhi)</option>
-                  <option value="Golf Course Road">Golf Course Road (Gurgaon)</option>
-                  <option value="Aerocity">Aerocity (Delhi NCR)</option>
-                </select>
-                <FiMapPin size={18} className="auth-field-icon" />
-              </div>
-            </div>
-
-            {/* 18+ CERTIFICATION CHECKBOX */}
-            <label className="auth-checkbox-wrap">
-              <input
-                type="checkbox"
-                required
-                checked={isAdultConfirmed}
-                onChange={(e) => setIsAdultConfirmed(e.target.checked)}
-              />
-              <span>
-                I certify I am at least 18 years old and agree to VELORA's{" "}
-                <Link to="/terms" target="_blank" style={{ color: "#E11D48", fontWeight: 700 }}>
-                  Terms
-                </Link>{" "}
-                and{" "}
-                <Link to="/privacy" target="_blank" style={{ color: "#E11D48", fontWeight: 700 }}>
-                  Privacy Policy
-                </Link>.
-              </span>
-            </label>
-
-            {/* PRIMARY CTA BUTTON (Coral-Rose Gradient) */}
-            <button
-              type="submit"
-              className="auth-btn-primary"
-              disabled={loading}
-            >
-              {loading ? (
-                "Creating Account..."
-              ) : (
-                <>
-                  <span>Create Account (18+)</span>
-                  <FiArrowRight size={18} />
-                </>
+            {/* ---------------- ACTIONS ---------------- */}
+            <div className="rg-actions">
+              {step > 0 && (
+                <button type="button" className="rg-btn-back" onClick={goBack} disabled={loading}>
+                  <FiArrowLeft size={17} />
+                  <span>Back</span>
+                </button>
               )}
-            </button>
+              <button type="submit" className="auth-btn-primary rg-btn-next" disabled={loading}>
+                {loading ? (
+                  <>
+                    <span className="rg-spinner" aria-hidden="true" />
+                    <span>Creating account…</span>
+                  </>
+                ) : (
+                  <>
+                    <span>{isLast ? "Create account" : "Continue"}</span>
+                    {!isLast && <FiArrowRight size={18} />}
+                  </>
+                )}
+              </button>
+            </div>
           </form>
 
-          {/* MOBILE SOCIAL LOGIN BUTTONS */}
-          <div className="auth-mobile-socials d-flex d-md-none">
-            <button type="button" className="btn-social-fb" onClick={() => navigate("/login")}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
-              </svg>
-              <span>Sign up with Facebook</span>
-            </button>
-
-            <button type="button" className="btn-social-google" onClick={() => navigate("/login")}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#FFF"/>
-                <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#FFF"/>
-                <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" fill="#FFF"/>
-                <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" fill="#FFF"/>
-              </svg>
-              <span>Sign up with Google</span>
-            </button>
-          </div>
-
-          {/* BOTTOM FOOTER LINK */}
           <div className="auth-footer">
             <span>Already have an account?</span>
-            <Link to="/login" className="auth-footer-link">
-              Log In
-            </Link>
+            <Link to="/login" className="auth-footer-link">Log in</Link>
           </div>
         </div>
       </div>
