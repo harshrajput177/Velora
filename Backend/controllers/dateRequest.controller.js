@@ -17,6 +17,9 @@ const createDateRequest = asyncHandler(async (req, res) => {
   const companion = await resolveCompanionById(companionId);
 
   if (!companion) throw ApiError.notFound("Companion not found.");
+  if (companion.user && companion.user.toString() === req.user._id.toString()) {
+    throw ApiError.badRequest("You cannot send a date request to your own profile.");
+  }
 
   // Prevent duplicate pending request to same companion
   const existing = await DateRequest.findOne({

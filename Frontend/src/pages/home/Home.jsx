@@ -1,800 +1,589 @@
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import ProfileCard from "../../components/profile/ProfileCard";
 import DateRequestModal from "../../components/dating/DateRequestModal";
 import CompanionBookingModal from "../../components/companion/CompanionBookingModal";
-import SnapMomentsSection from "../../components/moments/SnapMomentsSection";
+import StoriesBar from "../../components/social/StoriesBar";
+import LatestMomentsCarousel from "../../components/social/LatestMomentsCarousel";
 import { fetchCompanions, createMatchApi, normalizeCompanion } from "../../services/apiService";
 import { useAuth } from "../../context/AuthContext";
 import { useSocket } from "../../context/SocketContext";
+import { toast } from "../../utils/toast";
 import confetti from "canvas-confetti";
 import "./home.css";
 import {
-  FiShield,
-  FiMapPin,
-  FiLock,
-  FiZap,
-  FiArrowRight,
-  FiSearch,
-  FiStar,
-  FiCheck,
-  FiCheckCircle,
-  FiHeart,
-  FiUsers,
-  FiUser,
-  FiCalendar,
-  FiClock,
-  FiAward,
-  FiSmile,
-  FiActivity,
-  FiRefreshCw,
-  FiSliders,
-  FiPhoneCall
+  FiShield, FiMapPin, FiLock, FiArrowRight, FiCheckCircle,
+  FiSliders, FiRefreshCw, FiPhoneCall, FiHeart, FiStar, FiCheck
 } from "react-icons/fi";
-import {
-  FaWineGlassAlt,
-  FaGlassCheers,
-  FaCoffee,
-  FaFilm,
-  FaShoppingBag,
-  FaCompass,
-  FaUserTie,
-  FaQuoteLeft,
-  FaGem
-} from "react-icons/fa";
 
-/* ---------- OCCASIONS & TRUST DATA ---------- */
 const occasions = [
-  { id: "dinner", name: "Romantic Fine Dining", Icon: FaWineGlassAlt, desc: "CyberHub, Olive Bar, Khan Market", duration: "2–3 hrs", tone: "#F8E3EA", accent: "#B4234B" },
-  { id: "event", name: "Wedding & Plus-One", Icon: FaGlassCheers, desc: "Cultured, articulate, well-dressed company", duration: "3–5 hrs", tone: "#E9E3F5", accent: "#5B3FA3" },
-  { id: "coffee", name: "Coffee & Conversation", Icon: FaCoffee, desc: "Blue Tokai, Hauz Khas, Saket", duration: "1–2 hrs", tone: "#F6E9D8", accent: "#A8601A" },
-  { id: "movie", name: "Movie Night & Popcorn", Icon: FaFilm, desc: "PVR Director's Cut, Select Citywalk", duration: "3 hrs", tone: "#E1EAF5", accent: "#2C5F9E" },
-  { id: "shopping", name: "Shopping with a Stylist", Icon: FaShoppingBag, desc: "DLF Emporio, Sector 18 Noida", duration: "2–4 hrs", tone: "#F5E1EE", accent: "#A12A74" },
-  { id: "travel", name: "Day Trips & City Tours", Icon: FaCompass, desc: "Old Delhi food walks, Neemrana", duration: "Full day", tone: "#DDF0E9", accent: "#1F7A5C" }
+  {
+    id: "dinner",
+    name: "Fine dining",
+    sub: "Cafes & dinner dates",
+    img: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=400&q=80"
+  },
+  {
+    id: "event",
+    name: "Wedding plus-one",
+    sub: "Parties & receptions",
+    img: "https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=400&q=80"
+  },
+  {
+    id: "coffee",
+    name: "Coffee & talk",
+    sub: "Casual chill meetups",
+    img: "https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&w=400&q=80"
+  },
+  {
+    id: "movie",
+    name: "Movie night",
+    sub: "Cinema & popcorn",
+    img: "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=400&q=80"
+  },
+  {
+    id: "shopping",
+    name: "Styling & shopping",
+    sub: "Mall & outfit advice",
+    img: "https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=400&q=80"
+  },
+  {
+    id: "travel",
+    name: "Day trips",
+    sub: "Weekend city explore",
+    img: "https://images.unsplash.com/photo-1527631746610-bca00a040d60?auto=format&fit=crop&w=400&q=80"
+  }
 ];
+
+const areas = ["Gurgaon", "Delhi", "Noida", "Saket", "Hauz Khas", "Aerocity"];
 
 const steps = [
+  ["Pick your vibe", "Browse 100% ID-verified BF & GF profiles with transparent hourly rates and real reviews."],
+  ["Book a public spot", "Choose the occasion, date, duration, and a comfortable cafe, mall, or event venue."],
+  ["Meet stress-free", "Enjoy great company with automated 30-minute safety check-ins and 24/7 support."]
+];
+
+const safety = [
+  "Every member is 18+ and government ID verified",
+  "100% platonic companionship in public venues only",
+  "Live 30-min check-ins with an instant SOS contact link",
+  "Zero-tolerance policy: inappropriate conduct means instant removal"
+];
+
+// Hero fanned card deck preview (aap apni brand images laga sakte ho)
+const showcaseCards = [
   {
-    num: "01",
-    title: "Choose your companion",
-    text: "Browse verified profiles with real photos, interests, languages, and transparent hourly rates.",
-    Icon: FiUser
+    name: "Riya, 23",
+    city: "Gurgaon",
+    tag: "Coffee & Events",
+    price: "₹1,499/hr",
+    rating: "4.9",
+    img: "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=500&q=80"
   },
   {
-    num: "02",
-    title: "Pick a date & public venue",
-    text: "Cafe, fine dining restaurant, mall, or social event. Every meeting is 100% public and consensual.",
-    Icon: FiMapPin
+    name: "Aarav, 25",
+    city: "South Delhi",
+    tag: "Wedding Plus-One",
+    price: "₹1,299/hr",
+    rating: "4.8",
+    img: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=500&q=80"
   },
   {
-    num: "03",
-    title: "SafeTrack™ & In-Hand Pay",
-    text: "Zero booking fees on the app. Pay the rental rate directly to companion in hand at the public meetup.",
-    Icon: FiShield
-  },
-  {
-    num: "04",
-    title: "Enjoy the experience",
-    text: "Pleasant conversation, zero awkwardness, polite company, and a memorable time without strings attached.",
-    Icon: FiSmile
+    name: "Meera, 24",
+    city: "Noida",
+    tag: "Fine Dining",
+    price: "₹1,699/hr",
+    rating: "5.0",
+    img: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=500&q=80"
   }
 ];
 
-const reviews = [
+const signatureExperiences = [
   {
-    name: "Kabir R.",
-    area: "Gurgaon, DLF Cyber City",
-    text: "Needed a plus-one for a high-profile corporate networking dinner at CyberHub. Ananya was articulate, warm and impeccably dressed. Everything was on time, transparent, and completely professional.",
-    companion: "Rented Ananya",
-    rating: 5,
-    tag: "Corporate Dinner"
+    id: "coffee",
+    emoji: "☕",
+    title: "Aesthetic Cafe Hopping",
+    subtitle: "Unrushed conversations over pour-over coffee & artisanal bakes.",
+    duration: "1.5 – 2.5 hrs",
+    vibe: "Relaxed & Warm",
+    venues: ["Blue Tokai, Saket", "Di Ghent, Gurgaon", "Khan Market"],
+    quote: "“Felt like catching up with an old friend — zero awkwardness.” — Kabir R.",
+    img: "https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&w=900&q=80"
   },
   {
-    name: "Priya M.",
-    area: "South Delhi, Hauz Khas",
-    text: "Rohan joined me for an indie film screening and coffee after. Polite, attentive, great listener, and I felt completely safe the entire time. SafeTrack GPS gave me total peace of mind.",
-    companion: "Rented Rohan",
-    rating: 5,
-    tag: "Movie & Cafe"
+    id: "dinner",
+    emoji: "🍷",
+    title: "Rooftop Fine Dining",
+    subtitle: "Impeccably dressed plus-one for candlelit dinners & skyline lounges.",
+    duration: "2 – 3 hrs",
+    vibe: "Classy & Articulate",
+    venues: ["Olive Bar, Mehrauli", "CyberHub Social", "Aerocity"],
+    quote: "“Ananya was warm, poised, and made the whole evening effortless.” — Rohan M.",
+    img: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=900&q=80"
   },
   {
-    name: "Vikram S.",
-    area: "Noida, Sector 18",
-    text: "Tanya helped me pick out a festive wardrobe at DLF Mall of India. Great eye for fashion and worth every rupee. Outstanding experience!",
-    companion: "Rented Tanya",
-    rating: 5,
-    tag: "Personal Styling"
+    id: "movie",
+    emoji: "🎬",
+    title: "IMAX & Dessert Date",
+    subtitle: "Blockbuster screenings, popcorn laughs, and late gelato walks.",
+    duration: "3 hrs",
+    vibe: "Fun & Easygoing",
+    venues: ["PVR Director's Cut", "Select Citywalk", "Ambience Mall"],
+    quote: "“Best weekend movie plan I’ve had in months!” — Priya S.",
+    img: "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=900&q=80"
+  },
+  {
+    id: "shopping",
+    emoji: "🛍️",
+    title: "Personal Mall Stylist",
+    subtitle: "Honest outfit advice, festive shopping, and coffee breaks.",
+    duration: "2 – 4 hrs",
+    vibe: "Trendy & Honest",
+    venues: ["DLF Emporio", "DLF Mall of India", "Promenade Vasant Kunj"],
+    quote: "“Helped me pick my entire wedding wardrobe in two hours.” — Vikram S.",
+    img: "https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=900&q=80"
+  },
+  {
+    id: "event",
+    emoji: "🥂",
+    title: "Wedding & Party Plus-One",
+    subtitle: "Charismatic, well-spoken company for receptions & social galas.",
+    duration: "3 – 5 hrs",
+    vibe: "Elegant & Social",
+    venues: ["Chhatarpur Farms", "Taj Palace", "The Leela Ambience"],
+    quote: "“Everyone at the reception thought we’d known each other for years.” — Aarav K.",
+    img: "https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=900&q=80"
   }
 ];
-
-const pledges = [
-  {
-    title: "Zero Solicitation or Inappropriate Conduct",
-    text: "Meetings are strictly for social companionship. Violations lead to instant blacklisting."
-  },
-  {
-    title: "Escrow Wallet Guarantee",
-    text: "Payment is safely held until your meeting concludes satisfactorily without disputes."
-  },
-  {
-    title: "SafeTrack™ Automated Check-ins",
-    text: "Every 30 minutes, both parties confirm safety via an automated discreet check-in prompt."
-  }
-];
-
-const areas = ["ALL", "Gurgaon", "Delhi", "Noida", "Saket", "Hauz Khas", "Aerocity"];
-
-const photoOf = (c) =>
-  c?.photos?.[0] || c?.photo || c?.image || c?.avatar || c?.profilePhoto || c?.imageUrl || "";
-
-/* ---------- SMALL HELPERS ---------- */
-const Stars = ({ count = 5 }) => (
-  <span className="rg-stars" aria-label={`${count} out of 5 stars`}>
-    {Array.from({ length: count }).map((_, i) => (
-      <FiStar key={i} size={15} fill="currentColor" />
-    ))}
-  </span>
-);
-
-/* Smooth scroll-reveal (respects reduced motion) */
-const Reveal = ({ children, delay = 0, className = "", as: Tag = "div", ...rest }) => {
-  const ref = useRef(null);
-  const [seen, setSeen] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (
-      typeof IntersectionObserver === "undefined" ||
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-    ) {
-      setSeen(true);
-      return;
-    }
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setSeen(true);
-          io.disconnect();
-        }
-      },
-      { threshold: 0.12, rootMargin: "0px 0px -40px 0px" }
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-
-  return (
-    <Tag
-      ref={ref}
-      className={`rg-reveal ${seen ? "in" : ""} ${className}`}
-      style={{ transitionDelay: `${delay}ms` }}
-      {...rest}
-    >
-      {children}
-    </Tag>
-  );
-};
 
 const Home = () => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const { socket } = useSocket() || {};
   const navigate = useNavigate();
+  const myId = user?.id || user?._id;
 
   const [companions, setCompanions] = useState([]);
-  const [loadingCompanions, setLoadingCompanions] = useState(true);
+  const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState("");
-  const [selectedGender, setSelectedGender] = useState("ALL");
-  const [selectedArea, setSelectedArea] = useState("ALL");
-  const [selectedOccasion, setSelectedOccasion] = useState("");
-  const [quickFilter, setQuickFilter] = useState("ALL"); // ALL | AVAILABLE | RATED
-
-  // Modals
+  const [gender, setGender] = useState("ALL");
+  const [area, setArea] = useState("ALL");
+  const [occasion, setOccasion] = useState("");
+  const [onlyLive, setOnlyLive] = useState(false);
+  const [sort, setSort] = useState("recommended");
+  const [activeExpId, setActiveExpId] = useState("coffee");
   const [datePartner, setDatePartner] = useState(null);
   const [bookCompanion, setBookCompanion] = useState(null);
+  const activeExp = signatureExperiences.find((e) => e.id === activeExpId) || signatureExperiences[0];
 
-  const loadCompanions = async () => {
+  const load = async () => {
     try {
       setApiError("");
       const { companions: list } = await fetchCompanions({ limit: 50 });
-      setCompanions(list);
+      setCompanions(myId ? list.filter((c) => String(c.userId || "") !== String(myId)) : list);
     } catch (err) {
-      setApiError(err.message || "Unable to fetch companions from server.");
+      setApiError(err.message || "Unable to fetch companions.");
       setCompanions([]);
     } finally {
-      setLoadingCompanions(false);
+      setLoading(false);
     }
   };
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [myId]);
 
-  useEffect(() => {
-    loadCompanions();
-  }, []);
-
-  // Real-time updates from Backend Socket.io
   useEffect(() => {
     if (!socket) return undefined;
-
-    const handleUpdated = (updatedComp) => {
-      const normalized = normalizeCompanion(updatedComp);
-      if (!normalized) return;
-      setCompanions((prev) => {
-        const exists = prev.some((c) => c.id === normalized.id || c._id === normalized._id);
-        if (exists) {
-          return prev.map((c) => (c.id === normalized.id || c._id === normalized._id ? normalized : c));
-        }
-        return [normalized, ...prev];
-      });
+    const onUpdate = (raw) => {
+      const n = normalizeCompanion(raw);
+      if (!n || (myId && String(n.userId || "") === String(myId))) return;
+      setCompanions((prev) =>
+        prev.some((c) => c.id === n.id || c._id === n._id)
+          ? prev.map((c) => (c.id === n.id || c._id === n._id ? n : c))
+          : [n, ...prev]
+      );
     };
-
-    const handleDeleted = ({ id }) => {
-      setCompanions((prev) => prev.filter((c) => c.id !== id && c._id !== id));
-    };
-
-    socket.on("companion:updated", handleUpdated);
-    socket.on("companion:deleted", handleDeleted);
+    const onDelete = ({ id }) => setCompanions((p) => p.filter((c) => c.id !== id && c._id !== id));
+    socket.on("companion:updated", onUpdate);
+    socket.on("companion:deleted", onDelete);
     return () => {
-      socket.off("companion:updated", handleUpdated);
-      socket.off("companion:deleted", handleDeleted);
+      socket.off("companion:updated", onUpdate);
+      socket.off("companion:deleted", onDelete);
     };
-  }, [socket]);
+  }, [socket, myId]);
 
   const handleLike = async (targetUserId) => {
-    if (!isAuthenticated) {
-      navigate("/login");
-      return;
-    }
-    const companion = companions.find(
-      (c) => (c._id || c.id || c.userId) === targetUserId || c.userId === targetUserId
-    );
-    if (!companion) return;
+    if (!isAuthenticated) return navigate("/login");
+    const c = companions.find((x) => (x._id || x.id || x.userId) === targetUserId || x.userId === targetUserId);
+    if (!c) return;
     try {
-      await createMatchApi(companion._id || companion.id);
-      try {
-        confetti({ particleCount: 90, spread: 60, origin: { y: 0.6 } });
-      } catch (err) {
-        console.log(err);
-      }
-      alert(`Mutual Match with ${companion.firstName}! You can chat now in Messages.`);
+      await createMatchApi(c._id || c.id);
+      try { confetti({ particleCount: 80, spread: 60, origin: { y: 0.6 } }); } catch (e) { /* ignore */ }
+      toast.success(`Mutual match with ${c.firstName}! Chat unlocked in Messages.`);
     } catch (err) {
-      alert(err.message || "Could not save match.");
+      toast.error(err.message || "Could not save match.");
     }
   };
 
-  const filteredCompanions = useMemo(() => {
-    return companions.filter((c) => {
-      if (selectedGender !== "ALL" && c.gender !== selectedGender) return false;
-      if (
-        selectedArea !== "ALL" &&
-        !c.area?.toLowerCase().includes(selectedArea.toLowerCase()) &&
-        !c.city?.toLowerCase().includes(selectedArea.toLowerCase())
-      ) {
-        return false;
-      }
-      if (quickFilter === "AVAILABLE" && !c.availableNow) return false;
-      if (quickFilter === "RATED" && (c.rating || 0) < 4.95) return false;
+  const list = useMemo(() => {
+    const q = area.toLowerCase();
+    const out = companions.filter((c) => {
+      if (gender !== "ALL" && c.gender !== gender) return false;
+      if (area !== "ALL" && !c.area?.toLowerCase().includes(q) && !c.city?.toLowerCase().includes(q)) return false;
+      if (onlyLive && !c.availableNow) return false;
       return true;
     });
-  }, [companions, selectedGender, selectedArea, quickFilter]);
+    if (sort === "rating") out.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+    return out;
+  }, [companions, gender, area, onlyLive, sort]);
 
-  const heroPics = companions.slice(0, 3);
-
-  const handleSearch = () => {
-    if (selectedOccasion) {
-      navigate(`/discover?activity=${selectedOccasion}`);
-      return;
-    }
-    document.getElementById("rg-companions")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const liveCount = companions.filter((c) => c.availableNow).length;
+  const toList = () => document.getElementById("vl-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const onSearch = (e) => {
+    e.preventDefault();
+    if (occasion) return navigate(`/discover?activity=${occasion}`);
+    toList();
   };
-
-  const HeadingIcon =
-    selectedGender === "FEMALE" ? FiHeart : selectedGender === "MALE" ? FaUserTie : FaGem;
-  const heading =
-    selectedGender === "FEMALE"
-      ? "Girlfriend Companions"
-      : selectedGender === "MALE"
-      ? "Boyfriend Companions"
-      : "All Verified Companions";
-
-  const genderTabs = [
-    ["ALL", "All", null, FiUsers],
-    ["FEMALE", "Girlfriend", "GF", FiHeart],
-    ["MALE", "Boyfriend", "BF", FaUserTie]
-  ];
+  const gate = (setter) => (p) => (isAuthenticated ? setter(p) : navigate("/login"));
+  const reset = () => { setGender("ALL"); setArea("ALL"); setOnlyLive(false); };
 
   return (
-    <div className="rg-app">
+    <div className="vl">
+      {/* INSTAGRAM-STYLE 24H STORIES STRIP AT TOP */}
+      <StoriesBar />
 
-      {/* 1. Live Social Activity Ticker */}
-      <div className="rg-ticker">
-        <span className="rg-ticker-item">
-          <span className="rg-pulse-dot" />
-          {loadingCompanions
-            ? "Connecting to live companions..."
-            : `${companions.filter((c) => c.availableNow).length} Companions Active Now`}
-        </span>
-        <span className="rg-ticker-item d-none d-md-inline-flex">
-          <FiShield size={14} /> 100% 18+ ID Verified & Direct Connect
-        </span>
-        <span className="rg-ticker-item d-none d-lg-inline-flex">
-          <FiZap size={14} /> Avg Arrival: 25 Mins
-        </span>
-      </div>
+      {/* HERO: Unique White Editorial Layout + Interactive Fanned Card Deck */}
+      <section className="vl-hero">
+        <div className="vl-wrap vl-hero-grid">
+          <div className="vl-hero-copy">
+            <div className="vl-live vl-anim-1">
+              <span className="vl-dot vl-dot-pulse" />
+              {loading ? "Checking live availability…" : `${liveCount} verified companions live in Delhi NCR`}
+            </div>
 
-      {/* 2. Hero Section with Search & Collage */}
-      <section className="rg-hero">
-        <div className="rg-wrap rg-hero-grid">
-          <div>
-            <span className="rg-pill">
-              <FiAward size={14} /> Delhi NCR's Premier Companion Rental Platform
-            </span>
-            <h1>
-              Rent a Verified <span className="highlight">Girlfriend or Boyfriend</span> in Delhi NCR
+            <h1 className="vl-anim-2">
+              Never go solo again. <br />
+              <span>Rent a verified BF or GF.</span>
             </h1>
-            <p className="rg-lead">
-              Cultured, articulate, and vetted companions for romantic dinners, wedding plus-ones, shopping stylist walks, or casual cafe talks. Transparent hourly rates with live SafeTrack™ GPS protection.
+
+            <p className="vl-sub vl-anim-3">
+              Book a charming, ID-verified companion for weddings, coffee dates, movie nights, or city outings.
+              100% platonic, public venues only.
             </p>
 
-            {/* Quick Search & Booking Bar */}
-            <div className="rg-bar" role="search">
-              <div className="rg-field">
-                <label htmlFor="rg-who">
-                  <FiUsers size={13} /> Companion
-                </label>
-                <select
-                  id="rg-who"
-                  value={selectedGender}
-                  onChange={(e) => setSelectedGender(e.target.value)}
+            {/* Quick Role Switcher */}
+            <div className="vl-role-tabs vl-anim-3" role="tablist" aria-label="Quick select companion">
+              {[
+                ["ALL", "All Companions"],
+                ["FEMALE", "Rent a Girlfriend"],
+                ["MALE", "Rent a Boyfriend"]
+              ].map(([val, label]) => (
+                <button
+                  key={val}
+                  type="button"
+                  role="tab"
+                  aria-selected={gender === val}
+                  className={gender === val ? "on" : ""}
+                  onClick={() => setGender(val)}
                 >
-                  <option value="ALL">Any companion</option>
-                  <option value="FEMALE">Girlfriend (GF)</option>
-                  <option value="MALE">Boyfriend (BF)</option>
-                </select>
-              </div>
-
-              <div className="rg-field">
-                <label htmlFor="rg-where">
-                  <FiMapPin size={13} /> Location
-                </label>
-                <select
-                  id="rg-where"
-                  value={selectedArea}
-                  onChange={(e) => setSelectedArea(e.target.value)}
-                >
-                  {areas.map((a) => (
-                    <option key={a} value={a}>
-                      {a === "ALL" ? "All Delhi NCR" : a}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="rg-field rg-field-wide">
-                <label htmlFor="rg-occ">
-                  <FiCalendar size={13} /> Occasion
-                </label>
-                <select
-                  id="rg-occ"
-                  value={selectedOccasion}
-                  onChange={(e) => setSelectedOccasion(e.target.value)}
-                >
-                  <option value="">Any occasion</option>
-                  {occasions.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <button type="button" className="rg-go" onClick={handleSearch}>
-                <FiSearch size={16} /> <span>Find Companions</span>
-              </button>
-            </div>
-
-            {!isAuthenticated && (
-              <div className="rg-demo">
-                New to Velora?{" "}
-                <button type="button" onClick={() => navigate("/register")}>
-                  Create your verified account
+                  {label}
                 </button>
-              </div>
-            )}
-
-            {/* Proof stats */}
-            <div className="rg-stats">
-              <div className="rg-stat">
-                <b>4.98★</b>
-                <span>Avg rating</span>
-              </div>
-              <div className="rg-stat">
-                <b>1,240+</b>
-                <span>Verified bookings</span>
-              </div>
-              <div className="rg-stat">
-                <b>25 min</b>
-                <span>Avg arrival</span>
-              </div>
+              ))}
             </div>
+
+            <form className="vl-search vl-anim-4" onSubmit={onSearch}>
+              <label>
+                <span>Occasion</span>
+                <select value={occasion} onChange={(e) => setOccasion(e.target.value)}>
+                  <option value="">Any occasion</option>
+                  {occasions.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                </select>
+              </label>
+              <label>
+                <span>Location</span>
+                <select value={area} onChange={(e) => setArea(e.target.value)}>
+                  <option value="ALL">All Delhi NCR</option>
+                  {areas.map((a) => <option key={a}>{a}</option>)}
+                </select>
+              </label>
+              <button type="submit" className="vl-btn">
+                Explore now <FiArrowRight />
+              </button>
+            </form>
+
+            <ul className="vl-assure vl-anim-5">
+              <li><FiShield /> Govt. ID verified</li>
+              <li><FiMapPin /> Public venues only</li>
+              <li><FiLock /> 100% Platonic & Private</li>
+              {!isAuthenticated && (
+                <li className="vl-assure-cta">
+                  <Link to="/register">Join free</Link>
+                </li>
+              )}
+            </ul>
           </div>
 
-          {/* Photo Collage */}
-          <div className="rg-collage" aria-hidden="true">
-            {heroPics.map((c, i) => (
-              <div
-                className="rg-arch"
-                key={c.userId || c.id || i}
-                onClick={() => navigate(`/companion/${c.userId || c.id}`)}
-                title={`View ${c.firstName}'s profile`}
-              >
-                {photoOf(c) ? (
-                  <img src={photoOf(c)} alt={c.firstName} loading="lazy" />
-                ) : (
-                  <div className="rg-arch-ph">{(c.firstName || "K").charAt(0)}</div>
-                )}
-                <span className="rg-arch-tag">
-                  {c.firstName}, {c.age} • ₹{c.hourlyRate}/hr
-                </span>
-              </div>
-            ))}
-            <div className="rg-float rg-f1">
-              <span className="ic"><FiMapPin size={18} /></span>
-              <div>
-                <b>SafeTrack™ Live GPS</b>
-                <span>WhatsApp link to trusted contact</span>
-              </div>
+          {/* Right Side: Unique Fanned Companion Card Deck */}
+          <div className="vl-deck-wrap vl-anim-media" aria-hidden="true">
+            <div className="vl-deck">
+              {showcaseCards.map((card, idx) => (
+                <div key={card.name} className={`vl-deck-card vl-deck-${idx + 1}`} onClick={toList}>
+                  <img src={card.img} alt={card.name} loading="eager" />
+                  <div className="vl-deck-top">
+                    <span className="vl-deck-ver"><FiCheck size={11} /> Verified</span>
+                    <span className="vl-deck-rate"><FiStar size={11} /> {card.rating}</span>
+                  </div>
+                  <div className="vl-deck-info">
+                    <div className="vl-deck-row">
+                      <strong>{card.name}</strong>
+                      <span className="vl-deck-price">{card.price}</span>
+                    </div>
+                    <p>{card.city} • {card.tag}</p>
+                  </div>
+                </div>
+              ))}
             </div>
-            <div className="rg-float rg-f2">
-              <span className="ic"><FiStar size={18} fill="currentColor" /></span>
+
+            <div className="vl-float-pill">
+              <span className="vl-float-heart"><FiHeart /></span>
               <div>
-                <b>4.98 / 5.0 Rating</b>
-                <span>From 1,240+ verified bookings</span>
+                <strong>Zero Awkwardness</strong>
+                <span>Clear rates • Instant booking</span>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 3. Trust & Safety Strip */}
-      <div className="rg-wrap rg-trust">
-        <div className="rg-trust-in">
-          <div className="rg-t">
-            <span className="ic"><FiShield size={22} /></span>
-            <div>
-              <b>18+ ID Verified</b>
-              <span className="tx">Government Aadhaar + live video selfie check</span>
-            </div>
-          </div>
-          <div className="rg-t">
-            <span className="ic"><FiMapPin size={22} /></span>
-            <div>
-              <b>SafeTrack™ Live GPS</b>
-              <span className="tx">Automated 30-min check-in & SOS contact link</span>
-            </div>
-          </div>
-          <div className="rg-t">
-            <span className="ic"><FiLock size={22} /></span>
-            <div>
-              <b>100% Public Venues</b>
-              <span className="tx">Strictly consensual companionship, zero solicitation</span>
-            </div>
-          </div>
-          <div className="rg-t">
-            <span className="ic"><FiZap size={22} /></span>
-            <div>
-              <b>20–30 Min Arrival</b>
-              <span className="tx">Instant companion arrival with direct in-hand payment</span>
-            </div>
-          </div>
+      {/* VISUAL OCCASION CARDS */}
+      <section className="vl-wrap vl-occ-sec">
+        <div className="vl-sec-inline">
+          <h3>Browse by occasion</h3>
+          <Link to="/discover">View all <FiArrowRight size={14} /></Link>
         </div>
-      </div>
+        <div className="vl-occ-grid" aria-label="Browse by occasion">
+          {occasions.map((o) => (
+            <button
+              key={o.id}
+              type="button"
+              className="vl-occ-card"
+              onClick={() => navigate(`/discover?activity=${o.id}`)}
+            >
+              <img src={o.img} alt={o.name} loading="lazy" />
+              <div className="vl-occ-overlay">
+                <strong>{o.name}</strong>
+                <span>{o.sub}</span>
+              </div>
+            </button>
+          ))}
+        </div>
+      </section>
 
-      {/* 4. Daily Photo Drops / Snap Moments */}
-      <div className="rg-wrap mt-4">
-        <SnapMomentsSection
-          companions={companions}
-          onOpenBookingModal={(companion) => {
-            if (!isAuthenticated) return navigate("/login");
-            setBookCompanion(companion);
-          }}
-        />
-      </div>
-
-      {/* 5. Companions Feed */}
-      <section className="rg-sec" id="rg-companions">
-        <div className="rg-wrap">
-          <Reveal className="rg-head">
-            <div className="rg-head-info">
-              <span className="rg-head-badge"><FiCheckCircle size={13} /> Verified Companions</span>
-              <h2>
-                <span className="h-ic"><HeadingIcon size={26} /></span>
-                {heading}
-              </h2>
-              <p>Available now in Delhi, Gurgaon and Noida. Tap a profile to view verified photos, reviews & book directly.</p>
-            </div>
-
-            {/* Gender Switcher */}
-            <div className="rg-tabs" role="tablist" aria-label="Companion type">
-              {genderTabs.map(([val, label, badge, TabIcon]) => (
+      {/* LISTING with Frosted White Sticky Filter Bar */}
+      <section id="vl-list" className="vl-sec">
+        <div className="vl-bar">
+          <div className="vl-wrap vl-bar-in">
+            <div className="vl-seg" role="tablist" aria-label="Companion type">
+              {[["ALL", "All"], ["FEMALE", "Girlfriends"], ["MALE", "Boyfriends"]].map(([v, l]) => (
                 <button
-                  key={val}
+                  key={v}
                   type="button"
                   role="tab"
-                  aria-selected={selectedGender === val}
-                  className={`rg-tab ${selectedGender === val ? "on" : ""}`}
-                  onClick={() => setSelectedGender(val)}
+                  aria-selected={gender === v}
+                  className={gender === v ? "on" : ""}
+                  onClick={() => setGender(v)}
                 >
-                  <TabIcon size={14} className="rg-tab-icon" />
-                  <span className="rg-tab-label">{label}</span>
-                  {badge && <span className="rg-tab-badge">({badge})</span>}
+                  {l}
                 </button>
               ))}
             </div>
-          </Reveal>
 
-          {/* Location & Quick Filter Chips */}
-          <div className="rg-filters">
-            <div className="rg-chips-wrap">
-              <div className="rg-chips">
-                {areas.map((a) => (
-                  <button
-                    key={a}
-                    type="button"
-                    className={`rg-chip ${selectedArea === a ? "on" : ""}`}
-                    onClick={() => setSelectedArea(a)}
-                  >
-                    <FiMapPin size={13} />
-                    <span>{a === "ALL" ? "All Delhi NCR" : a}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
+            <select className="vl-select" value={area} onChange={(e) => setArea(e.target.value)} aria-label="Area">
+              <option value="ALL">All areas</option>
+              {areas.map((a) => <option key={a}>{a}</option>)}
+            </select>
 
-            {/* Quick Status Filters */}
-            <div className="rg-quick">
-              <button
-                type="button"
-                className={`rg-chip rg-quick-chip ${quickFilter === "AVAILABLE" ? "on active-available" : ""}`}
-                onClick={() => setQuickFilter((f) => (f === "AVAILABLE" ? "ALL" : "AVAILABLE"))}
-              >
-                <span className="rg-quick-dot" />
-                <FiActivity size={13} />
-                <span>Available Now</span>
-              </button>
-              <button
-                type="button"
-                className={`rg-chip rg-quick-chip ${quickFilter === "RATED" ? "on active-rated" : ""}`}
-                onClick={() => setQuickFilter((f) => (f === "RATED" ? "ALL" : "RATED"))}
-              >
-                <FiStar size={13} />
-                <span>Top 4.95+</span>
-              </button>
+            <button
+              type="button"
+              className={`vl-toggle ${onlyLive ? "on" : ""}`}
+              aria-pressed={onlyLive}
+              onClick={() => setOnlyLive((v) => !v)}
+            >
+              <span className="vl-dot" /> Available now
+            </button>
+
+            <select className="vl-select vl-sort" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
+              <option value="recommended">Recommended</option>
+              <option value="rating">Top rated</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="vl-wrap">
+          <div className="vl-count">
+            <div>
+              <h2>Verified companions near you</h2>
+              <p className="vl-count-sub">Real profiles, transparent hourly pricing, and instant chat on match</p>
             </div>
+            <span className="vl-count-pill">
+              {loading ? "Loading…" : `${list.length} ${list.length === 1 ? "profile" : "profiles"}`}
+            </span>
           </div>
 
-          {/* Cards Grid */}
-          {loadingCompanions ? (
-            <div className="text-center py-5">
-              <div className="spinner-border text-danger" role="status" />
-              <p className="text-muted small mt-2">Loading live companions from server...</p>
+          {loading ? (
+            <div className="vl-grid">
+              {[1, 2, 3, 4].map((n) => <div key={n} className="vl-skel" />)}
+            </div>
+          ) : list.length ? (
+            <div className="vl-grid">
+              {list.map((c) => (
+                <ProfileCard
+                  key={c._id || c.id}
+                  profile={c}
+                  variant="default"
+                  onLike={handleLike}
+                  onOpenDateModal={gate(setDatePartner)}
+                  onOpenBookModal={gate(setBookCompanion)}
+                />
+              ))}
             </div>
           ) : (
-            <div className="row g-3 g-md-4">
-              {filteredCompanions.map((companion) => (
-                <div key={companion._id || companion.id} className="col-12 col-sm-6 col-lg-4 col-xl-3">
-                  <ProfileCard
-                    profile={companion}
-                    onLike={handleLike}
-                    onOpenDateModal={(p) => {
-                      if (!isAuthenticated) return navigate("/login");
-                      setDatePartner(p);
-                    }}
-                    onOpenBookModal={(p) => {
-                      if (!isAuthenticated) return navigate("/login");
-                      setBookCompanion(p);
-                    }}
-                  />
-                </div>
-              ))}
-
-              {filteredCompanions.length === 0 && (
-                <div className="col-12">
-                  <div className="rg-empty">
-                    <div className="ic"><FiSliders size={24} /></div>
-                    <h5>{apiError ? "Could not load live companions" : "No companions found"}</h5>
-                    <p>
-                      {apiError
-                        ? apiError
-                        : companions.length === 0
-                        ? "No verified companions registered in the database yet."
-                        : "Try picking a different NCR area or reset filters."}
-                    </p>
-                    <button
-                      type="button"
-                      className="rg-link"
-                      onClick={() => {
-                        if (apiError || companions.length === 0) {
-                          setLoadingCompanions(true);
-                          loadCompanions();
-                        } else {
-                          setSelectedGender("ALL");
-                          setSelectedArea("ALL");
-                          setQuickFilter("ALL");
-                        }
-                      }}
-                    >
-                      <FiRefreshCw size={15} /> {apiError || companions.length === 0 ? "Retry" : "Reset filters"}
-                    </button>
-                  </div>
-                </div>
-              )}
+            <div className="vl-empty">
+              <div className="vl-empty-ic"><FiSliders size={24} /></div>
+              <h3>{apiError ? "Could not load companions" : "No companions match these filters"}</h3>
+              <p>{apiError || (companions.length ? "Try another area or turn off “Available now”." : "No verified companions have joined yet.")}</p>
+              <button
+                type="button"
+                className="vl-btn"
+                onClick={() => (apiError || !companions.length ? (setLoading(true), load()) : reset())}
+              >
+                <FiRefreshCw size={15} /> {apiError || !companions.length ? "Try again" : "Clear filters"}
+              </button>
             </div>
           )}
 
-          <div className="text-center mt-5">
-            <Link to="/discover" className="rg-link">
-              See all {companions.length} companions <FiArrowRight />
+          <div className="vl-more">
+            <Link to="/discover" className="vl-btn-outline">
+              Browse all companions <FiArrowRight />
             </Link>
           </div>
         </div>
       </section>
 
-      {/* 6. Occasions Bento Section */}
-      <section className="rg-sec">
-        <div className="rg-wrap">
-          <Reveal className="rg-head">
-            <div>
-              <span className="rg-head-badge"><FiCalendar size={13} /> Tailored Experiences</span>
-              <h2>Book for any occasion</h2>
-              <p>Pick a plan and explore companions who suit it. You can customise the venue and timings anytime.</p>
-            </div>
-          </Reveal>
-          <div className="rg-bento">
-            {occasions.map((o, i) => (
-              <Reveal
-                as="button"
-                delay={i * 70}
-                key={o.id}
-                type="button"
-                className="rg-occ"
-                style={{ background: o.tone, transitionDelay: `${i * 70}ms` }}
-                onClick={() => navigate(`/discover?activity=${o.id}`)}
-              >
-                <span className="em" aria-hidden="true" style={{ color: o.accent }}>
-                  <o.Icon size={24} />
-                </span>
-                <h4>{o.name}</h4>
-                <small>{o.desc}</small>
-                <span className="tm"><FiClock size={12} /> {o.duration}</span>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
+      {/* LATEST MOMENTS HORIZONTAL CAROUSEL */}
+      <LatestMomentsCarousel maxPosts={10} />
 
-      {/* 7. How Booking Works */}
-      <section className="rg-sec">
-        <div className="rg-wrap">
-          <Reveal className="rg-head">
-            <div>
-              <span className="rg-head-badge"><FiLock size={13} /> Simple & Safe</span>
-              <h2>How rental booking works</h2>
-              <p>Four transparent steps, 100% consensual, with zero booking fees on the app.</p>
+      {/* SIGNATURE MEETUP VIBES (Unique Interactive Concierge replacing Home Posts) */}
+      <section className="vl-wrap vl-sec">
+        <div className="vl-exp-shell">
+          <div className="vl-exp-left">
+            <span className="vl-eyebrow">Curated Experiences</span>
+            <h2 className="vl-h2">Pick a mood, we&apos;ll match the vibe</h2>
+            <p className="vl-exp-lead">
+              Choose the kind of outing you&apos;re in the mood for — from relaxed cafe chats to high-profile plus-one events.
+            </p>
+
+            <div className="vl-exp-tabs" role="tablist" aria-label="Curated meetup vibes">
+              {signatureExperiences.map((exp) => (
+                <button
+                  key={exp.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeExp.id === exp.id}
+                  className={`vl-exp-tab ${activeExp.id === exp.id ? "is-active" : ""}`}
+                  onClick={() => setActiveExpId(exp.id)}
+                >
+                  <span className="vl-exp-em">{exp.emoji}</span>
+                  <span className="vl-exp-tab-txt">
+                    <strong>{exp.title}</strong>
+                    <small>{exp.duration} • {exp.vibe}</small>
+                  </span>
+                  <FiArrowRight size={15} className="vl-exp-arr" />
+                </button>
+              ))}
             </div>
-          </Reveal>
-          <div className="rg-steps">
-            {steps.map((s, i) => (
-              <Reveal className="rg-step-card" key={s.num} delay={i * 90}>
-                <div className="rg-step-top">
-                  <span className="rg-step-ic"><s.Icon size={22} /></span>
-                  <span className="rg-step-num">{s.num}</span>
-                </div>
-                <h4>{s.title}</h4>
-                <p>{s.text}</p>
-              </Reveal>
-            ))}
           </div>
 
-          {/* Safety Manifesto Box */}
-          <Reveal className="rg-pledge">
-            <FiShield className="rg-pledge-bg" size={220} aria-hidden="true" />
-            <div className="rg-pledge-grid">
-              <div>
-                <span className="rg-code"><FiShield size={13} /> THE VELORA CODE</span>
-                <h3>Our Non-Negotiable Safety Promise</h3>
-                <p className="rg-pledge-lead">
-                  Velora is built on mutual respect, discretion, and strict safety. Every rental is platonic, public, and backed by our 24/7 client support line.
-                </p>
-              </div>
-              <div>
-                {pledges.map((p) => (
-                  <div className="rg-pledge-item" key={p.title}>
-                    <span className="ck"><FiCheck size={16} /></span>
-                    <div>
-                      <strong>{p.title}</strong>
-                      <p>{p.text}</p>
-                    </div>
-                  </div>
+          <div className="vl-exp-spotlight">
+            <img src={activeExp.img} alt={activeExp.title} className="vl-exp-img" />
+            <span className="vl-exp-shade" />
+
+            <div className="vl-exp-top-badges">
+              <span className="vl-exp-badge-live">
+                <span className="vl-dot" /> Popular Tonight
+              </span>
+              <span className="vl-exp-badge-dur">{activeExp.duration}</span>
+            </div>
+
+            <div className="vl-exp-content">
+              <h3>{activeExp.emoji} {activeExp.title}</h3>
+              <p className="vl-exp-sub">{activeExp.subtitle}</p>
+
+              <div className="vl-exp-venues">
+                {activeExp.venues.map((v) => (
+                  <span key={v} className="vl-exp-venue">
+                    <FiMapPin size={11} /> {v}
+                  </span>
                 ))}
               </div>
-            </div>
-          </Reveal>
-        </div>
-      </section>
 
-      {/* 8. Verified Reviews */}
-      <section className="rg-sec">
-        <div className="rg-wrap">
-          <Reveal className="rg-head">
-            <div>
-              <span className="rg-head-badge"><FiSmile size={13} /> Real Experiences</span>
-              <h2>What verified clients say</h2>
-              <p>Genuine feedback from completed bookings in Gurgaon, South Delhi and Noida.</p>
+              <p className="vl-exp-quote">{activeExp.quote}</p>
+
+              <button
+                type="button"
+                className="vl-btn vl-exp-cta"
+                onClick={() => navigate(`/discover?activity=${activeExp.id}`)}
+              >
+                Explore {activeExp.title} <FiArrowRight size={15} />
+              </button>
             </div>
-          </Reveal>
-          <div className="rg-rev">
-            {reviews.map((r, idx) =>
-              idx === 0 ? (
-                <Reveal className="rg-rev-big" key={r.name}>
-                  <div>
-                    <FaQuoteLeft className="rg-quote" size={34} />
-                    <Stars count={r.rating} />
-                    <p>{r.text}</p>
-                  </div>
-                  <div className="rg-who">
-                    <span className="rg-avatar">{r.name.charAt(0)}</span>
-                    <div>
-                      <b>{r.name}</b>
-                      <span className="meta">{r.area} · {r.companion}</span>
-                      <span className="rg-tag"><FiCheckCircle size={11} /> {r.tag}</span>
-                    </div>
-                  </div>
-                </Reveal>
-              ) : (
-                <Reveal className="rg-rev-sm" key={r.name} delay={idx * 90}>
-                  <Stars count={r.rating} />
-                  <p>{r.text}</p>
-                  <div className="rg-who">
-                    <span className="rg-avatar">{r.name.charAt(0)}</span>
-                    <div>
-                      <b>{r.name}</b>
-                      <span className="meta">{r.area} · {r.companion}</span>
-                      <span className="rg-tag"><FiCheckCircle size={11} /> {r.tag}</span>
-                    </div>
-                  </div>
-                </Reveal>
-              )
-            )}
           </div>
-
-          {/* Final CTA */}
-          <Reveal className="rg-cta">
-            <div>
-              <h3>Your first meeting, planned in minutes</h3>
-              <ul className="rg-cta-list">
-                <li><FiCheckCircle size={16} /> 100% ID Verified Profiles</li>
-                <li><FiCheckCircle size={16} /> Public Venues</li>
-                <li><FiCheckCircle size={16} /> SafeTrack™ GPS Protection</li>
-                <li><FiPhoneCall size={16} /> 24/7 Support</li>
-              </ul>
-            </div>
-            <a className="rg-go" href="#rg-companions">
-              Browse companions <FiArrowRight />
-            </a>
-          </Reveal>
         </div>
       </section>
 
-      {/* Booking & Date Modals */}
-      <DateRequestModal
-        show={!!datePartner}
-        onHide={() => setDatePartner(null)}
-        partner={datePartner}
-      />
-      <CompanionBookingModal
-        show={!!bookCompanion}
-        onHide={() => setBookCompanion(null)}
-        companion={bookCompanion}
-      />
+      {/* HOW IT WORKS */}
+      <section className="vl-sec vl-band">
+        <div className="vl-wrap">
+          <div className="vl-sec-head">
+            <span className="vl-eyebrow">Simple 3-step booking</span>
+            <h2 className="vl-h2">How renting a companion works</h2>
+          </div>
+          <ol className="vl-steps">
+            {steps.map(([t, d], i) => (
+              <li key={t}>
+                <b>0{i + 1}</b>
+                <h4>{t}</h4>
+                <p>{d}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* SAFETY & PLATONIC PROMISE */}
+      <section className="vl-wrap vl-sec">
+        <div className="vl-safe">
+          <div>
+            <span className="vl-safe-ic"><FiShield size={22} /></span>
+            <h2>Safe, respectful & strictly platonic</h2>
+            <p>
+              Velora is built for genuine social companionship—no awkward expectations, no hidden charges.
+              Our safety team is reachable 24/7 during every booking.
+            </p>
+            <a href="#vl-list" className="vl-btn vl-btn-dark">
+              <FiPhoneCall size={15} /> Find a companion
+            </a>
+          </div>
+          <ul>
+            {safety.map((s) => (
+              <li key={s}>
+                <FiCheckCircle size={18} />
+                <span>{s}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <DateRequestModal show={!!datePartner} onHide={() => setDatePartner(null)} partner={datePartner} />
+      <CompanionBookingModal show={!!bookCompanion} onHide={() => setBookCompanion(null)} companion={bookCompanion} />
     </div>
   );
 };

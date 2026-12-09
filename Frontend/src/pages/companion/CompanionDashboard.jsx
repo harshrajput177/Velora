@@ -80,7 +80,7 @@ const CompanionDashboard = () => {
               Welcome back, Partner
             </h2>
             <p className="text-muted small mb-0">
-              Manage your availability, bookings, rental rates, and Velora Escrow payouts.
+              Manage your availability, bookings, session fees, and Velora payouts.
             </p>
           </div>
 
@@ -190,7 +190,7 @@ const CompanionDashboard = () => {
       <div className="card p-4 border-0 shadow-sm rounded-4 bg-white mb-4">
         <div className="d-flex align-items-center justify-content-between mb-3">
           <div>
-            <h5 className="fw-bold mb-0">Incoming Rental Invitations</h5>
+            <h5 className="fw-bold mb-0">Incoming Meetup Invitations</h5>
             <small className="text-muted">Review client requests for social and dinner dates</small>
           </div>
           <span className="badge rounded-pill bg-danger px-3 py-1">

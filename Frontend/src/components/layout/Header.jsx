@@ -103,7 +103,7 @@ const Header = () => {
             className={`velora-nav-item ${isGF ? "active" : ""}`}
           >
             <FiHeart size={15} className="velora-nav-icon" />
-            <span>Girlfriends</span>
+            <span>Women</span>
           </Link>
 
           <Link
@@ -111,7 +111,7 @@ const Header = () => {
             className={`velora-nav-item ${isBF ? "active" : ""}`}
           >
             <FiUser size={15} className="velora-nav-icon" />
-            <span>Boyfriends</span>
+            <span>Men</span>
           </Link>
 
           <Link

@@ -25,24 +25,37 @@ import {
   FiBriefcase,
   FiUser,
   FiAlertCircle,
-  FiTarget
+  FiTarget,
+  FiSend,
+  FiGrid,
+  FiList,
+  FiAward
 } from "react-icons/fi";
 import confetti from "canvas-confetti";
 import {
   fetchCompanionById,
   addCompanionPhotoApi,
   deleteCompanionPhotoApi,
+  fetchPhotoInteractionsApi,
+  togglePhotoLikeApi,
+  addPhotoCommentApi,
+  toggleCommentLikeApi,
+  deletePhotoCommentApi,
   createMatchApi,
   openConversationApi,
-  normalizeCompanion
+  normalizeCompanion,
+  fetchSubscriptionApi
 } from "../../services/apiService";
 import { uploadImageToCloudinary } from "../../services/uploadService";
 import { calculateCompatibility } from "../../utils/compatibility";
+import { checkProfanity } from "../../utils/profanityFilter";
 import { useAuth } from "../../context/AuthContext";
 import { useSocket } from "../../context/SocketContext";
 
 import CompanionBookingModal from "../../components/companion/CompanionBookingModal";
+import SubscriptionModal from "../../components/subscription/SubscriptionModal";
 import VoiceIntroPlayer from "../../components/audio/VoiceIntroPlayer";
+import PostDetailModal from "../../components/social/PostDetailModal";
 
 const FALLBACK_PHOTO =
   "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=800";
@@ -61,6 +74,7 @@ const CompanionProfile = () => {
 
   // Booking modal
   const [showBookingModal, setShowBookingModal] = useState(false);
+  const [showSubModal, setShowSubModal] = useState(false);
 
   // Upload sheet (owner only)
   const [sheet, setSheet] = useState(null); // null | "photo"
@@ -75,6 +89,18 @@ const CompanionProfile = () => {
   // Mobile: bio expand + swipe gestures
   const [bioOpen, setBioOpen] = useState(false);
   const touchX = useRef(null);
+
+  // Instagram-style photo likes & comments
+  const [photoInteractions, setPhotoInteractions] = useState({});
+  const [commentText, setCommentText] = useState("");
+  const [replyTo, setReplyTo] = useState(null);
+  const [submittingComment, setSubmittingComment] = useState(false);
+  const [showAllComments, setShowAllComments] = useState(false);
+  const [heroHeartBurst, setHeroHeartBurst] = useState(false);
+  const [postsView, setPostsView] = useState("grid"); // "grid" | "feed"
+  const [feedDrafts, setFeedDrafts] = useState({});
+  const commentInputRef = useRef(null);
+  const lastHeroTapRef = useRef(0);
 
   const compat = useMemo(() => calculateCompatibility(companion), [companion]);
 
@@ -97,6 +123,24 @@ const CompanionProfile = () => {
   }, [id]);
 
   useEffect(() => {
+    if (!companion?._id && !id) return undefined;
+    let active = true;
+    fetchPhotoInteractionsApi(companion?._id || id)
+      .then((list) => {
+        if (!active) return;
+        const map = {};
+        (list || []).forEach((item) => {
+          if (item?.photoUrl) map[item.photoUrl] = item;
+        });
+        setPhotoInteractions(map);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [companion?._id, id]);
+
+  useEffect(() => {
     if (!socket || !companion) return undefined;
     const handleUpdated = (updated) => {
       const norm = normalizeCompanion(updated);
@@ -104,9 +148,30 @@ const CompanionProfile = () => {
         setCompanion(norm);
       }
     };
+    const handlePhotoUpdated = (data) => {
+      if (!data?.photoUrl) return;
+      if (data.companionId !== companion._id && data.companionId !== companion.id) return;
+      const uid = user?.id || user?._id ? String(user.id || user._id) : null;
+      const likes = Array.isArray(data.likes) ? data.likes.map(String) : [];
+      setPhotoInteractions((prev) => ({
+        ...prev,
+        [data.photoUrl]: {
+          photoUrl: data.photoUrl,
+          likesCount: typeof data.likesCount === "number" ? data.likesCount : likes.length,
+          likedByMe: uid ? likes.includes(uid) : false,
+          likes,
+          likedUsers: Array.isArray(data.likedUsers) ? data.likedUsers : prev[data.photoUrl]?.likedUsers || [],
+          comments: Array.isArray(data.comments) ? data.comments : [],
+        },
+      }));
+    };
     socket.on("companion:updated", handleUpdated);
-    return () => socket.off("companion:updated", handleUpdated);
-  }, [socket, companion?._id, companion?.customId]);
+    socket.on("photo:updated", handlePhotoUpdated);
+    return () => {
+      socket.off("companion:updated", handleUpdated);
+      socket.off("photo:updated", handlePhotoUpdated);
+    };
+  }, [socket, companion?._id, companion?.customId, user?.id, user?._id]);
 
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
@@ -136,6 +201,115 @@ const CompanionProfile = () => {
   const requireLogin = (fn) => () => {
     if (!isAuthenticated) return navigate("/login");
     fn();
+  };
+
+  const activePhotoUrl = photos[activePhotoIdx] || photos[0];
+  const activeInteraction = photoInteractions[activePhotoUrl] || {
+    likesCount: 0,
+    likedByMe: false,
+    likedUsers: [],
+    comments: [],
+  };
+  const activeLikesCount = activeInteraction.likesCount || 0;
+  const activeLikedByMe = Boolean(activeInteraction.likedByMe);
+  const activeLikedUsers = Array.isArray(activeInteraction.likedUsers)
+    ? activeInteraction.likedUsers
+    : [];
+  const activeComments = Array.isArray(activeInteraction.comments)
+    ? activeInteraction.comments
+    : [];
+  const myUserId = user?.id || user?._id ? String(user.id || user._id) : null;
+
+  const handleInteractionUpdate = (updated) => {
+    if (!updated?.photoUrl) return;
+    setPhotoInteractions((prev) => ({
+      ...prev,
+      [updated.photoUrl]: updated,
+    }));
+  };
+
+  const handleTogglePhotoLike = async (targetUrl = activePhotoUrl, onlyIfNotLiked = false) => {
+    if (!isAuthenticated) return navigate("/login");
+    if (!companion?._id || !targetUrl) return;
+    const curLiked = Boolean(photoInteractions[targetUrl]?.likedByMe);
+    if (onlyIfNotLiked && curLiked) {
+      setHeroHeartBurst(true);
+      setTimeout(() => setHeroHeartBurst(false), 750);
+      return;
+    }
+    try {
+      const updated = await togglePhotoLikeApi(companion._id, targetUrl);
+      if (updated) {
+        handleInteractionUpdate(updated);
+        if (updated.likedByMe) {
+          setHeroHeartBurst(true);
+          setTimeout(() => setHeroHeartBurst(false), 750);
+        }
+      }
+    } catch (err) {
+      showToast(err?.response?.data?.message || "Could not update like.", "error");
+    }
+  };
+
+  const handleAddPhotoComment = async (e) => {
+    e.preventDefault();
+    if (!isAuthenticated) return navigate("/login");
+    const trimmed = commentText.trim();
+    if (!trimmed || !companion?._id || !activePhotoUrl) return;
+
+    const profanity = checkProfanity(trimmed);
+    if (profanity.hasProfanity) {
+      showToast(profanity.message || "Please keep comments respectful.", "error");
+      return;
+    }
+
+    setSubmittingComment(true);
+    try {
+      const res = await addPhotoCommentApi(companion._id, activePhotoUrl, trimmed, replyTo);
+      if (res?.interaction) {
+        handleInteractionUpdate(res.interaction);
+      }
+      setCommentText("");
+      setReplyTo(null);
+      setShowAllComments(true);
+    } catch (err) {
+      showToast(err?.response?.data?.message || "Could not post comment.", "error");
+    } finally {
+      setSubmittingComment(false);
+    }
+  };
+
+  const handleToggleCommentLike = async (commentId) => {
+    if (!isAuthenticated) return navigate("/login");
+    if (!companion?._id || !activePhotoUrl) return;
+    try {
+      const updated = await toggleCommentLikeApi(companion._id, commentId, activePhotoUrl);
+      if (updated) handleInteractionUpdate(updated);
+    } catch (err) {
+      showToast(err?.response?.data?.message || "Could not like comment.", "error");
+    }
+  };
+
+  const handleDeleteComment = async (commentId) => {
+    if (!isAuthenticated || !companion?._id || !activePhotoUrl) return;
+    try {
+      const updated = await deletePhotoCommentApi(companion._id, commentId, activePhotoUrl);
+      if (updated) {
+        handleInteractionUpdate(updated);
+        showToast("Comment removed");
+      }
+    } catch (err) {
+      showToast(err?.response?.data?.message || "Could not delete comment.", "error");
+    }
+  };
+
+  const formatCommentTime = (ts) => {
+    if (!ts) return "";
+    const diffSec = Math.max(1, Math.floor((Date.now() - new Date(ts).getTime()) / 1000));
+    if (diffSec < 60) return "just now";
+    if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m`;
+    if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h`;
+    return `${Math.floor(diffSec / 86400)}d`;
   };
 
   const closeSheet = () => {
@@ -193,7 +367,13 @@ const CompanionProfile = () => {
       const convo = await openConversationApi(companion._id || companion.id);
       navigate(`/messages?convo=${convo._id}`);
     } catch (err) {
-      showToast(err.message || "Could not open chat", "error");
+      const msg = err?.response?.data?.message || err.message || "";
+      if (msg.toLowerCase().includes("premium") || err?.response?.status === 403) {
+        showToast("Premium membership required to message companions.", "error");
+        setShowSubModal(true);
+      } else {
+        showToast(msg || "Could not open chat", "error");
+      }
     }
   };
 
@@ -386,15 +566,32 @@ const CompanionProfile = () => {
               src={photos[activePhotoIdx]}
               alt={companion.firstName}
               className="cp-hero-img"
-              onClick={() => setLightboxIdx(activePhotoIdx)}
+              onClick={() => {
+                const now = Date.now();
+                if (now - lastHeroTapRef.current < 280) {
+                  handleTogglePhotoLike(photos[activePhotoIdx], true);
+                }
+                lastHeroTapRef.current = now;
+              }}
+              onDoubleClick={() => handleTogglePhotoLike(photos[activePhotoIdx], true)}
             />
+            {heroHeartBurst && (
+              <div className="cp-hero-heart-burst" aria-hidden="true">
+                <FiHeart size={82} fill="currentColor" />
+              </div>
+            )}
             <span className="cp-hero-shade" />
 
             <div className="cp-hero-tl">
               <span className="cp-chip cp-chip-solid">
                 {isFemale ? <FiHeart size={13} /> : <FiUser size={13} />}
-                {isFemale ? "Girlfriend experience" : "Boyfriend experience"}
+                Verified Companion
               </span>
+              {companion.isPremium && (
+                <span className="cp-chip cp-chip-pro">
+                  <FiAward size={13} /> PRO
+                </span>
+              )}
               {companion.availableNow && (
                 <span className="cp-chip cp-chip-live">
                   <span className="cp-dot" /> Available now
@@ -612,58 +809,279 @@ const CompanionProfile = () => {
             )}
           </section>
 
-          {/* Photo gallery */}
-          <section className="cp-card cp-pad cp-gallery">
-            <div className="cp-section-head">
-              <div>
-                <h2 className="cp-h2">
-                  <FiImage size={18} className="cp-rose" /> Photo gallery
-                </h2>
-                <p className="cp-sub">
-                  Verified real-life photos of {companion.firstName}. Tap any photo to zoom in.
-                </p>
+          {/* Instagram-style Posts Section (replaces old Photo gallery) */}
+          <section className="cp-card cp-posts-section" aria-label="User posts">
+            <div className="cp-ig-tabs-bar">
+              <div className="cp-ig-tabs-left">
+                <FiGrid size={17} className="cp-rose" />
+                <span className="cp-ig-tab-heading">Posts</span>
+                <span className="cp-posts-count">{photos.length}</span>
               </div>
-              {isOwner && (
-                <button
-                  type="button"
-                  className="cp-btn cp-btn-ghost"
-                  onClick={() => openSheet("photo")}
-                >
-                  <FiPlus size={15} /> Add photo
-                </button>
-              )}
+
+              <div className="cp-ig-tabs-right">
+                <div className="cp-ig-view-switch" role="tablist" aria-label="Posts view mode">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={postsView === "grid"}
+                    className={`cp-ig-switch-btn ${postsView === "grid" ? "is-active" : ""}`}
+                    onClick={() => setPostsView("grid")}
+                    title="Instagram Grid View"
+                  >
+                    <FiGrid size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={postsView === "feed"}
+                    className={`cp-ig-switch-btn ${postsView === "feed" ? "is-active" : ""}`}
+                    onClick={() => setPostsView("feed")}
+                    title="Instagram Feed View"
+                  >
+                    <FiList size={15} />
+                  </button>
+                </div>
+
+                {isOwner && (
+                  <button
+                    type="button"
+                    className="cp-btn cp-btn-ghost cp-btn-sm-add"
+                    onClick={() => openSheet("photo")}
+                  >
+                    <FiPlus size={15} /> Add post
+                  </button>
+                )}
+              </div>
             </div>
 
-            <div className="cp-moments-grid">
-              {photos.map((p, idx) => (
-                <button
-                  type="button"
-                  key={p + idx}
-                  className="cp-moment-card"
-                  onClick={() => setLightboxIdx(idx)}
-                  aria-label={`Open photo ${idx + 1}`}
-                >
-                  <img src={p} alt={`${companion.firstName} snapshot ${idx + 1}`} loading="lazy" />
-                  <span className="cp-moment-shade" />
-                  <span className="cp-moment-zoom">
-                    <FiMaximize2 size={14} />
-                  </span>
-                  <span className="cp-moment-badge">Photo {idx + 1}</span>
-                </button>
-              ))}
-              {isOwner && (
-                <button
-                  type="button"
-                  className="cp-moment-card cp-moment-add"
-                  onClick={() => openSheet("photo")}
-                >
-                  <span className="cp-add-circle">
-                    <FiPlus size={20} />
-                  </span>
-                  <span>Add photo</span>
-                </button>
-              )}
-            </div>
+            {postsView === "grid" ? (
+              <div className="cp-ig-grid">
+                {photos.map((photoUrl, idx) => {
+                  const stats = photoInteractions[photoUrl] || { likesCount: 0, likedByMe: false, comments: [] };
+                  const cLen = Array.isArray(stats.comments) ? stats.comments.length : 0;
+                  return (
+                    <button
+                      key={photoUrl + idx}
+                      type="button"
+                      className="cp-ig-tile"
+                      onClick={() => {
+                        setActivePhotoIdx(idx);
+                        setLightboxIdx(idx);
+                      }}
+                      aria-label={`Open ${companion.firstName}'s post ${idx + 1}`}
+                    >
+                      <img src={photoUrl} alt={`${companion.firstName} post ${idx + 1}`} loading="lazy" />
+                      <div className="cp-ig-tile-overlay">
+                        <span className={stats.likedByMe ? "is-liked" : ""}>
+                          <FiHeart size={15} fill={stats.likedByMe ? "currentColor" : "none"} /> {stats.likesCount || 0}
+                        </span>
+                        <span>
+                          <FiMessageCircle size={15} fill="currentColor" /> {cLen}
+                        </span>
+                      </div>
+                      <div className="cp-ig-tile-corner">
+                        <span className={stats.likedByMe ? "is-liked" : ""}>
+                          <FiHeart size={11} fill={stats.likedByMe ? "currentColor" : "none"} /> {stats.likesCount || 0}
+                        </span>
+                        <span>
+                          <FiMessageCircle size={11} /> {cLen}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+                {isOwner && (
+                  <button
+                    type="button"
+                    className="cp-ig-tile cp-ig-tile-add"
+                    onClick={() => openSheet("photo")}
+                  >
+                    <span className="cp-add-circle">
+                      <FiPlus size={20} />
+                    </span>
+                    <span>Add post</span>
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="cp-ig-feed-list">
+                {photos.map((photoUrl, idx) => {
+                  const stats = photoInteractions[photoUrl] || {
+                    likesCount: 0,
+                    likedByMe: false,
+                    likedUsers: [],
+                    comments: []
+                  };
+                  const commentsList = Array.isArray(stats.comments) ? stats.comments : [];
+                  const draft = feedDrafts[photoUrl] || "";
+                  const firstLiker = stats.likedUsers?.[0]?.firstName || stats.likedUsers?.[0]?.name;
+
+                  return (
+                    <article key={photoUrl + idx} className="cp-ig-feed-card">
+                      {/* IG Feed Post Header */}
+                      <div className="cp-ig-feed-head">
+                        <div className="cp-ig-feed-author">
+                          <div className="cp-ig-avatar-ring">
+                            <img src={dp} alt={companion.firstName} />
+                          </div>
+                          <div>
+                            <div className="cp-ig-feed-name">
+                              <span>{companion.firstName}</span>
+                              {companion.idProofVerified && <FiCheckCircle size={13} className="cp-rose" />}
+                            </div>
+                            <span className="cp-ig-feed-loc">
+                              <FiMapPin size={10} /> {cityLabel}
+                            </span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="cp-ig-open-link"
+                          onClick={() => setLightboxIdx(idx)}
+                        >
+                          {idx + 1} / {photos.length}
+                        </button>
+                      </div>
+
+                      {/* IG Feed Photo (Double-Tap to Like) */}
+                      <div
+                        className="cp-ig-feed-media"
+                        onClick={() => {
+                          const now = Date.now();
+                          if (now - lastHeroTapRef.current < 280) {
+                            handleTogglePhotoLike(photoUrl, true);
+                          }
+                          lastHeroTapRef.current = now;
+                        }}
+                        onDoubleClick={() => handleTogglePhotoLike(photoUrl, true)}
+                      >
+                        <img src={photoUrl} alt={`${companion.firstName} post ${idx + 1}`} loading="lazy" />
+                      </div>
+
+                      {/* IG Action Bar */}
+                      <div className="cp-ig-feed-actions">
+                        <div className="cp-ig-feed-left">
+                          <button
+                            type="button"
+                            className={`cp-ig-act-btn ${stats.likedByMe ? "is-liked" : ""}`}
+                            onClick={() => handleTogglePhotoLike(photoUrl)}
+                            aria-label="Like post"
+                          >
+                            <FiHeart size={22} fill={stats.likedByMe ? "currentColor" : "none"} />
+                          </button>
+                          <button
+                            type="button"
+                            className="cp-ig-act-btn"
+                            onClick={() => setLightboxIdx(idx)}
+                            aria-label="Comments"
+                          >
+                            <FiMessageCircle size={22} />
+                          </button>
+                          <button
+                            type="button"
+                            className="cp-ig-act-btn"
+                            onClick={handleShare}
+                            aria-label="Share"
+                          >
+                            <FiShare2 size={20} />
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          className="cp-ig-open-link"
+                          onClick={() => setLightboxIdx(idx)}
+                        >
+                          Open Post
+                        </button>
+                      </div>
+
+                      {/* Likes Count Line */}
+                      <div className="cp-ig-feed-meta">
+                        {stats.likesCount > 0 ? (
+                          <button
+                            type="button"
+                            className="cp-liked-by-row"
+                            onClick={() => setLightboxIdx(idx)}
+                          >
+                            {firstLiker && stats.likesCount > 1
+                              ? `Liked by ${firstLiker} and ${stats.likesCount - 1} ${stats.likesCount - 1 === 1 ? "other" : "others"}`
+                              : firstLiker
+                              ? `Liked by ${firstLiker}`
+                              : `${stats.likesCount} ${stats.likesCount === 1 ? "like" : "likes"}`}
+                          </button>
+                        ) : (
+                          <span className="cp-ig-be-first">Be the first to like this post</span>
+                        )}
+
+                        {idx === 0 && bioText && (
+                          <p className="cp-ig-feed-caption">
+                            <strong>{companion.firstName}</strong> {bioText}
+                          </p>
+                        )}
+
+                        {commentsList.length > 0 && (
+                          <div className="cp-ig-feed-comments">
+                            {commentsList.length > 2 && (
+                              <button
+                                type="button"
+                                className="cp-comments-toggle"
+                                onClick={() => setLightboxIdx(idx)}
+                              >
+                                View all {commentsList.length} comments
+                              </button>
+                            )}
+                            {commentsList.slice(-2).map((c) => (
+                              <p key={c._id || `${c.user}-${c.createdAt}`} className="cp-ig-feed-c-line">
+                                <strong>{c.userName}</strong> {c.text}
+                              </p>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Inline IG Comment Input */}
+                      <form
+                        className="cp-ig-feed-composer"
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          if (!isAuthenticated) return navigate("/login");
+                          const txt = draft.trim();
+                          if (!txt) return;
+                          const prof = checkProfanity(txt);
+                          if (prof.hasProfanity) {
+                            showToast(prof.message || "Please keep comments respectful.", "error");
+                            return;
+                          }
+                          try {
+                            const res = await addPhotoCommentApi(companion._id, photoUrl, txt);
+                            if (res?.interaction) handleInteractionUpdate(res.interaction);
+                            setFeedDrafts((prev) => ({ ...prev, [photoUrl]: "" }));
+                          } catch (err) {
+                            showToast(err?.response?.data?.message || "Could not post comment.", "error");
+                          }
+                        }}
+                      >
+                        <input
+                          type="text"
+                          placeholder={isAuthenticated ? "Add a comment..." : "Sign in to comment..."}
+                          value={draft}
+                          maxLength={500}
+                          onFocus={() => {
+                            if (!isAuthenticated) navigate("/login");
+                          }}
+                          onChange={(e) =>
+                            setFeedDrafts((prev) => ({ ...prev, [photoUrl]: e.target.value }))
+                          }
+                        />
+                        <button type="submit" disabled={!draft.trim()}>
+                          Post
+                        </button>
+                      </form>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
           </section>
         </div>
 
@@ -706,30 +1124,47 @@ const CompanionProfile = () => {
             </div>
 
             {/* Actions */}
-            <button
-              type="button"
-              className="cp-btn cp-btn-primary cp-btn-lg cp-block cp-cta-inline"
-              onClick={requireLogin(() => setShowBookingModal(true))}
-            >
-              <FiZap size={18} /> Book {companion.firstName}
-            </button>
+            {isOwner ? (
+              <div className="cp-owner-card">
+                <p className="text-muted small mb-2">
+                  You&apos;re viewing your own public profile. Other members can book you here.
+                </p>
+                <button
+                  type="button"
+                  className="cp-btn cp-btn-primary cp-btn-lg cp-block"
+                  onClick={() => navigate("/my-profile")}
+                >
+                  Edit Your Profile
+                </button>
+              </div>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="cp-btn cp-btn-primary cp-btn-lg cp-block cp-cta-inline"
+                  onClick={requireLogin(() => setShowBookingModal(true))}
+                >
+                  <FiZap size={18} /> Plan a Meetup with {companion.firstName}
+                </button>
 
-            <div className="cp-action-grid">
-              <button
-                type="button"
-                className="cp-btn cp-btn-outline"
-                onClick={requireLogin(() => setShowBookingModal(true))}
-              >
-                <FiCalendar size={15} /> Pick a plan
-              </button>
-              <button
-                type="button"
-                className="cp-btn cp-btn-outline"
-                onClick={requireLogin(handleOpenChat)}
-              >
-                <FiMessageCircle size={15} /> Chat
-              </button>
-            </div>
+                <div className="cp-action-grid">
+                  <button
+                    type="button"
+                    className="cp-btn cp-btn-outline"
+                    onClick={requireLogin(() => setShowBookingModal(true))}
+                  >
+                    <FiCalendar size={15} /> Pick time
+                  </button>
+                  <button
+                    type="button"
+                    className="cp-btn cp-btn-outline"
+                    onClick={requireLogin(handleOpenChat)}
+                  >
+                    <FiMessageCircle size={15} /> Message
+                  </button>
+                </div>
+              </>
+            )}
 
             {/* Safety */}
             <div className="cp-safety">
@@ -744,7 +1179,7 @@ const CompanionProfile = () => {
                   <FiCheck size={13} /> Strictly platonic companionship, no intimate contact.
                 </li>
                 <li>
-                  <FiCheck size={13} /> Rental amount is paid directly in hand to companion at the meetup.
+                  <FiCheck size={13} /> Fee is paid directly to your companion at the meetup.
                 </li>
               </ul>
             </div>
@@ -753,81 +1188,47 @@ const CompanionProfile = () => {
       </div>
 
       {/* ===== Mobile booking bar ===== */}
-      <div className="cp-mobilebar">
-        <div className="cp-mobilebar-price">
-          <span>From</span>
-          <strong>
-            ₹{rate}
-            <small>/hr</small>
-          </strong>
-        </div>
-        <div className="cp-mobilebar-actions">
-          <button
-            type="button"
-            className="cp-btn cp-btn-outline cp-btn-chat"
-            onClick={requireLogin(handleOpenChat)}
-            aria-label={`Chat with ${companion.firstName}`}
-          >
-            <FiMessageCircle size={19} />
-          </button>
-          <button
-            type="button"
-            className="cp-btn cp-btn-primary"
-            onClick={requireLogin(() => setShowBookingModal(true))}
-          >
-            <FiZap size={16} /> Book {companion.firstName}
-          </button>
-        </div>
-      </div>
-
-      {/* ===== Photo lightbox ===== */}
-      {lightboxIdx !== null && (
-        <div className="cp-lightbox" onClick={() => setLightboxIdx(null)}>
-          <button
-            type="button"
-            className="cp-lb-close"
-            onClick={() => setLightboxIdx(null)}
-            aria-label="Close"
-          >
-            <FiX size={20} />
-          </button>
-          {photos.length > 1 && (
+      {!isOwner && (
+        <div className="cp-mobilebar">
+          <div className="cp-mobilebar-price">
+            <span>From</span>
+            <strong>
+              ₹{rate}
+              <small>/hr</small>
+            </strong>
+          </div>
+          <div className="cp-mobilebar-actions">
             <button
               type="button"
-              className="cp-lb-arrow cp-lb-l"
-              onClick={(e) => {
-                e.stopPropagation();
-                lbPrev();
-              }}
-              aria-label="Previous"
+              className="cp-btn cp-btn-outline cp-btn-chat"
+              onClick={requireLogin(handleOpenChat)}
+              aria-label={`Chat with ${companion.firstName}`}
             >
-              <FiChevronLeft size={24} />
+              <FiMessageCircle size={19} />
             </button>
-          )}
-          <img
-            src={photos[lightboxIdx]}
-            alt="Full view"
-            onClick={(e) => e.stopPropagation()}
-            {...swipeHandlers(lbNext, lbPrev)}
-          />
-          {photos.length > 1 && (
             <button
               type="button"
-              className="cp-lb-arrow cp-lb-r"
-              onClick={(e) => {
-                e.stopPropagation();
-                lbNext();
-              }}
-              aria-label="Next"
+              className="cp-btn cp-btn-primary"
+              onClick={requireLogin(() => setShowBookingModal(true))}
             >
-              <FiChevronRight size={24} />
+              <FiZap size={16} /> Meetup
             </button>
-          )}
-          <span className="cp-lb-count">
-            {lightboxIdx + 1} / {photos.length}
-          </span>
+          </div>
         </div>
       )}
+
+      {/* ===== Instagram-style Post Detail Modal ===== */}
+      <PostDetailModal
+        show={lightboxIdx !== null}
+        onClose={() => setLightboxIdx(null)}
+        companion={companion}
+        photos={photos}
+        initialIdx={lightboxIdx ?? 0}
+        interactions={photoInteractions}
+        onInteractionUpdate={handleInteractionUpdate}
+        onShowToast={showToast}
+        isOwner={isOwner}
+      />
 
       {/* ===== Upload photo sheet (owner only) ===== */}
       {sheet && isOwner && (
@@ -928,6 +1329,12 @@ const CompanionProfile = () => {
         show={showBookingModal}
         onHide={() => setShowBookingModal(false)}
         companion={companion}
+      />
+
+      <SubscriptionModal
+        show={showSubModal}
+        onHide={() => setShowSubModal(false)}
+        onSubscribed={() => setShowSubModal(false)}
       />
     </div>
   );

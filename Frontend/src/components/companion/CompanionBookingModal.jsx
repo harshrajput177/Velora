@@ -19,6 +19,7 @@ import {
   openConversationApi,
   fetchSubscriptionApi
 } from "../../services/apiService";
+import { useAuth } from "../../context/AuthContext";
 import NearbyPlaces from "../nearby/NearbyPlaces";
 import SubscriptionModal from "../subscription/SubscriptionModal";
 import "./CompanionBookingModal.css";
@@ -50,6 +51,10 @@ const todayISO = () => new Date().toISOString().split("T")[0];
 
 const CompanionBookingModal = ({ show, onHide, companion, onSuccess }) => {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const myId = user?.id || user?._id ? String(user.id || user._id) : "";
+  const compUserId = companion?.userId || companion?.user?._id || companion?.user || "";
+  const isOwnProfile = Boolean(myId && compUserId && String(compUserId) === myId);
 
   const [occasion, setOccasion] = useState("dinner");
   const [duration, setDuration] = useState(2);
@@ -103,6 +108,10 @@ const CompanionBookingModal = ({ show, onHide, companion, onSuccess }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isOwnProfile) {
+      setBookingError("You cannot book or rent your own profile.");
+      return;
+    }
     if (!agreedSafety || submitting) return;
 
     setSubmitting(true);
@@ -172,7 +181,7 @@ const CompanionBookingModal = ({ show, onHide, companion, onSuccess }) => {
             <img src={photo} alt={companion.firstName} className="bm-avatar" />
             <div className="bm-header-text">
               <h2 id="bm-title" className="bm-title">
-                {bookingSuccess ? "Rental Booking Confirmed" : `Book ${companion.firstName} for Rent`}
+                {bookingSuccess ? "Meetup Confirmed" : `Plan a Meetup with ${companion.firstName}`}
               </h2>
               <div className="bm-subtitle">
                 <FiMapPin size={13} /> {location} · {formatINR(hourlyRate)}/hr (Direct in-hand pay)
@@ -189,7 +198,7 @@ const CompanionBookingModal = ({ show, onHide, companion, onSuccess }) => {
               <div className="bm-success-icon">
                 <FiCheck size={34} />
               </div>
-              <h3>Rental Booking Confirmed! 🎉</h3>
+              <h3>Meetup Confirmed! 🎉</h3>
               <p>
                 Your meetup with <strong>{companion.firstName}</strong> is scheduled. Velora has connected you directly. Please pay <strong>{formatINR(bookingSuccess.totalAmount)}</strong> directly to {companion.firstName} in hand (Cash or UPI) when you meet at the venue.
               </p>
@@ -226,7 +235,7 @@ const CompanionBookingModal = ({ show, onHide, companion, onSuccess }) => {
                   <dd className="text-success">₹0 (Free with Membership)</dd>
                 </div>
                 <div className="bm-receipt-total">
-                  <dt>Rental to pay in hand</dt>
+                  <dt>Amount to pay in hand</dt>
                   <dd>{formatINR(bookingSuccess.totalAmount)}</dd>
                 </div>
                 <div className="bm-receipt-payment-note">
@@ -241,6 +250,25 @@ const CompanionBookingModal = ({ show, onHide, companion, onSuccess }) => {
                 </button>
                 <button type="button" onClick={handleGoToBookings} className="bm-btn bm-btn-primary">
                   <FiList size={15} /> View my bookings
+                </button>
+              </div>
+            </div>
+          ) : currentSub.active !== true ? (
+            /* ---------- Premium Required ---------- */
+            <div className="bm-success">
+              <div className="bm-success-icon" style={{ background: 'linear-gradient(135deg, #f59e0b, #d97706)' }}>
+                <FiStar size={34} />
+              </div>
+              <h3>Premium Membership Required</h3>
+              <p>
+                Upgrade to <strong>Velora Premium</strong> to book meetups with {companion.firstName}. Get unlimited bookings, direct messaging, and exclusive access to all companions.
+              </p>
+              <div className="bm-success-actions">
+                <button type="button" onClick={() => setShowSubModal(true)} className="bm-btn bm-btn-primary">
+                  <FiZap size={15} /> Upgrade Now
+                </button>
+                <button type="button" onClick={handleClose} className="bm-btn bm-btn-outline">
+                  Maybe Later
                 </button>
               </div>
             </div>
@@ -393,12 +421,12 @@ const CompanionBookingModal = ({ show, onHide, companion, onSuccess }) => {
                   </label>
                 </section>
 
-                {/* Direct In-Hand Rental Rate Summary (No app payment) */}
+                {/* Session Fee Summary (No app payment) */}
                 <section className="bm-section">
-                  <h3 className="bm-section-title">4. Rental Rate &amp; In-Hand Payment Terms</h3>
+                  <h3 className="bm-section-title">4. Session Fee &amp; Payment</h3>
                   <div className="bm-rate-summary">
                     <div className="bm-rate-row">
-                      <span>Companion Rental Rate ({formatINR(hourlyRate)} × {duration} hrs)</span>
+                      <span>Companion Fee ({formatINR(hourlyRate)} × {duration} hrs)</span>
                       <strong>{formatINR(basePrice)}</strong>
                     </div>
                     <div className="bm-rate-row">
@@ -446,7 +474,7 @@ const CompanionBookingModal = ({ show, onHide, companion, onSuccess }) => {
               {/* Footer */}
               <footer className="bm-footer">
                 <div className="bm-footer-total">
-                  <span>Direct in-hand rental</span>
+                  <span>Pay directly at meetup</span>
                   <strong>{formatINR(basePrice)}</strong>
                   <small className="bm-pay-hint">Pay {companion.firstName} in person (₹0 on app)</small>
                 </div>
@@ -461,7 +489,7 @@ const CompanionBookingModal = ({ show, onHide, companion, onSuccess }) => {
                     title={!agreedSafety ? "Accept the terms & safety policy to continue" : undefined}
                   >
                     <FiCheck size={16} />
-                    {submitting ? "Booking Rental…" : "Confirm & Book for Rent"}
+                    {submitting ? "Confirming…" : "Confirm Meetup"}
                   </button>
                 </div>
               </footer>

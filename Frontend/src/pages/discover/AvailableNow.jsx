@@ -21,8 +21,9 @@ import "./AvailableNow.css";
 
 const AvailableNow = () => {
   const navigate = useNavigate();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const { socket } = useSocket() || {};
+  const myId = user?.id || user?._id;
 
   // Filters & layout state
   const [allAvailable, setAllAvailable] = useState([]);
@@ -38,10 +39,14 @@ const AvailableNow = () => {
   useEffect(() => {
     setLoading(true);
     fetchAvailableCompanions()
-      .then((list) => setAllAvailable(list))
+      .then((list) =>
+        setAllAvailable(
+          myId ? list.filter((c) => String(c.userId || "") !== String(myId)) : list
+        )
+      )
       .catch(() => setAllAvailable([]))
       .finally(() => setLoading(false));
-  }, []);
+  }, [myId]);
 
   useEffect(() => {
     if (!socket) return undefined;
@@ -205,14 +210,14 @@ const AvailableNow = () => {
             className={`avail-gender-tab ${genderFilter === "FEMALE" ? "is-active" : ""}`}
             onClick={() => setGenderFilter("FEMALE")}
           >
-            💖 Girlfriends <span>({femaleCount})</span>
+            💖 Women <span>({femaleCount})</span>
           </button>
           <button
             type="button"
             className={`avail-gender-tab ${genderFilter === "MALE" ? "is-active" : ""}`}
             onClick={() => setGenderFilter("MALE")}
           >
-            👔 Boyfriends <span>({maleCount})</span>
+            👔 Men <span>({maleCount})</span>
           </button>
         </div>
       </div>

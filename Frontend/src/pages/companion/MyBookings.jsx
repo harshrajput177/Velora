@@ -112,7 +112,7 @@ const MyBookings = () => {
       await cancelBookingApi(cancelTarget._id || cancelTarget.id);
       await loadBookings();
       setCancelTarget(null);
-      setToast("Rental booking cancelled successfully.");
+      setToast("Booking cancelled successfully.");
     } catch (err) {
       setToast(err.message || "Could not cancel booking.");
     }
@@ -188,7 +188,7 @@ const MyBookings = () => {
         <div className="mb-summary-item mb-summary-item-accent">
           <span className="mb-summary-num is-rental">{formatINR(escrowHeld)}</span>
           <span className="mb-summary-lbl">
-            Est. Rental <small className="mb-summary-sublbl">• In-Hand</small>
+            Est. Fee <small className="mb-summary-sublbl">• In-Hand</small>
           </span>
         </div>
       </section>
@@ -303,7 +303,7 @@ const MyBookings = () => {
                   {/* Desktop Amount */}
                   <div className="mb-amount d-none d-md-flex">
                     <span className="mb-amount-label">
-                      {b.status === "CANCELLED" ? "Cancelled" : "Rental (In-Hand)"}
+                      {b.status === "CANCELLED" ? "Cancelled" : "Fee (In-Hand)"}
                     </span>
                     <span className="mb-amount-value">{formatINR(b.totalAmount)}</span>
                     <span className="mb-escrow">

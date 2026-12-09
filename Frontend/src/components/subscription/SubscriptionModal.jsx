@@ -49,7 +49,7 @@ const PLANS = [
     description: "Unlimited connects, direct booking & zero platform commissions.",
     features: [
       "Unlimited Direct Connects with Companions",
-      "Unlimited Outing & Rental Bookings",
+      "Unlimited Outing & Experience Bookings",
       "100% Direct Cash/UPI in Hand to Companion",
       "₹0 Platform Commission on Outings",
       "Secret Admirer Signals & Mystery Vault",
@@ -243,7 +243,7 @@ const SubscriptionModal = ({ show, onHide, onSubscribed }) => {
               <span className="vsub-trust-icon">🤝</span>
               <span className="vsub-trust-txt">
                 <strong>Pay In-Hand:</strong>{" "}
-                <span className="d-none d-md-inline">Rental fees paid directly to companion (Cash/UPI) at meetup. ₹0 platform booking fees.</span>
+                <span className="d-none d-md-inline">Companion fees paid directly (Cash/UPI) at meetup. ₹0 platform booking fees.</span>
                 <span className="d-md-none">pay your companion directly at meetup. ₹0 platform fees.</span>
               </span>
             </div>

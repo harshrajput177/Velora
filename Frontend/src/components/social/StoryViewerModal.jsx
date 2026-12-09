@@ -1,0 +1,531 @@
+import React, { useState, useEffect, useCallback, useRef } from "react";
+import { useNavigate } from "react-router-dom";
+import {
+  FiX, FiHeart, FiEye, FiTrash2, FiChevronLeft, FiChevronRight,
+  FiPause, FiPlay, FiCheckCircle, FiUser, FiSend
+} from "react-icons/fi";
+import { FaHeart } from "react-icons/fa";
+import { viewStoryApi, toggleStoryLikeApi, deleteStoryApi } from "../../services/apiService";
+import { useAuth } from "../../context/AuthContext";
+import { toast } from "../../utils/toast";
+import "./StoryViewerModal.css";
+
+const STORY_DURATION_MS = 5500;
+
+const DEFAULT_AVATAR =
+  "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80";
+
+const timeAgo = (dateStr) => {
+  if (!dateStr) return "Just now";
+  const diffSec = Math.max(1, Math.floor((Date.now() - new Date(dateStr).getTime()) / 1000));
+  if (diffSec < 60) return "Just now";
+  const mins = Math.floor(diffSec / 60);
+  if (mins < 60) return `${mins}m`;
+  const hrs = Math.floor(mins / 60);
+  return `${hrs}h`;
+};
+
+const getFirstUnseenIndex = (group) => {
+  if (!group?.stories?.length) return 0;
+  const idx = group.stories.findIndex((s) => !s.viewedByMe);
+  return idx >= 0 ? idx : 0;
+};
+
+export default function StoryViewerModal({
+  groups,
+  initialGroupIndex = 0,
+  onClose,
+  onRefresh
+}) {
+  const { isAuthenticated } = useAuth();
+  const navigate = useNavigate();
+
+  // Snapshot groups order on open so marking a story as "seen" doesn't re-sort
+  // and jump the viewer to a different user mid-watch.
+  const [viewerGroups, setViewerGroups] = useState(() => groups);
+  const [groupIdx, setGroupIdx] = useState(initialGroupIndex);
+  const [storyIdx, setStoryIdx] = useState(() =>
+    getFirstUnseenIndex(groups[initialGroupIndex])
+  );
+  const [paused, setPaused] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [showViewers, setShowViewers] = useState(false);
+  const [likeOverride, setLikeOverride] = useState({});
+  const [replyText, setReplyText] = useState("");
+
+  const viewedSetRef = useRef(new Set());
+
+  // Sync story metadata (viewers, likes, deletions) in-place without changing group order
+  useEffect(() => {
+    setViewerGroups((prev) => {
+      const incomingByUser = new Map(groups.map((g) => [String(g.userId), g]));
+      return prev
+        .map((g) => incomingByUser.get(String(g.userId)))
+        .filter(Boolean);
+    });
+  }, [groups]);
+
+  const currentGroup = viewerGroups[groupIdx];
+  const currentStory = currentGroup?.stories?.[storyIdx];
+
+  const goNext = useCallback(() => {
+    if (!currentGroup) {
+      onClose?.();
+      return;
+    }
+    if (storyIdx < currentGroup.stories.length - 1) {
+      setStoryIdx((i) => i + 1);
+      setProgress(0);
+    } else if (!currentGroup.isMe && groupIdx < viewerGroups.length - 1) {
+      // On Instagram, viewing your own story closes after your stories finish;
+      // viewing others' stories auto-advances to the next person.
+      const nextIdx = groupIdx + 1;
+      setGroupIdx(nextIdx);
+      setStoryIdx(getFirstUnseenIndex(viewerGroups[nextIdx]));
+      setProgress(0);
+    } else {
+      onClose?.();
+    }
+  }, [currentGroup, storyIdx, groupIdx, viewerGroups, onClose]);
+
+  const goPrev = useCallback(() => {
+    if (storyIdx > 0) {
+      setStoryIdx((i) => i - 1);
+      setProgress(0);
+    } else if (groupIdx > 0 && !currentGroup?.isMe) {
+      const prevIdx = groupIdx - 1;
+      const prevGroup = viewerGroups[prevIdx];
+      // Don't jump backwards into "Your story" if it's at index 0
+      if (prevGroup?.isMe) {
+        setProgress(0);
+        return;
+      }
+      setGroupIdx(prevIdx);
+      setStoryIdx(Math.max(0, (prevGroup?.stories?.length || 1) - 1));
+      setProgress(0);
+    } else {
+      setProgress(0);
+    }
+  }, [storyIdx, groupIdx, viewerGroups, currentGroup?.isMe]);
+
+  // Keyboard controls
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        if (showViewers) setShowViewers(false);
+        else onClose?.();
+      } else if (e.key === "ArrowRight") {
+        goNext();
+      } else if (e.key === "ArrowLeft") {
+        goPrev();
+      } else if (e.key === " ") {
+        e.preventDefault();
+        setPaused((p) => !p);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [goNext, goPrev, onClose, showViewers]);
+
+  // Mark story as viewed
+  useEffect(() => {
+    if (!currentStory?._id || !isAuthenticated) return;
+    if (viewedSetRef.current.has(currentStory._id)) return;
+    viewedSetRef.current.add(currentStory._id);
+
+    viewStoryApi(currentStory._id)
+      .then(() => {
+        onRefresh?.();
+      })
+      .catch(() => {});
+  }, [currentStory?._id, isAuthenticated, onRefresh]);
+
+  // Progress bar auto-advance timer
+  useEffect(() => {
+    if (!currentStory || paused || showViewers) return;
+
+    const tickMs = 50;
+    const step = (tickMs / STORY_DURATION_MS) * 100;
+
+    const timer = setInterval(() => {
+      setProgress((prev) => {
+        if (prev + step >= 100) {
+          clearInterval(timer);
+          goNext();
+          return 0;
+        }
+        return prev + step;
+      });
+    }, tickMs);
+
+    return () => clearInterval(timer);
+  }, [currentStory, paused, showViewers, goNext]);
+
+  if (!currentGroup || !currentStory) return null;
+
+  const liveLike = likeOverride[currentStory._id] || {
+    likedByMe: currentStory.likedByMe,
+    likesCount: currentStory.likesCount
+  };
+
+  const handleToggleLike = async (e) => {
+    e.stopPropagation();
+    if (!isAuthenticated) {
+      toast.info("Please log in to like stories.");
+      return;
+    }
+
+    const optimisticLiked = !liveLike.likedByMe;
+    const optimisticCount = Math.max(0, liveLike.likesCount + (optimisticLiked ? 1 : -1));
+    setLikeOverride((prev) => ({
+      ...prev,
+      [currentStory._id]: { likedByMe: optimisticLiked, likesCount: optimisticCount }
+    }));
+
+    try {
+      const res = await toggleStoryLikeApi(currentStory._id);
+      setLikeOverride((prev) => ({
+        ...prev,
+        [currentStory._id]: {
+          likedByMe: res.likedByMe,
+          likesCount: res.likesCount
+        }
+      }));
+      onRefresh?.();
+    } catch {
+      setLikeOverride((prev) => ({
+        ...prev,
+        [currentStory._id]: {
+          likedByMe: currentStory.likedByMe,
+          likesCount: currentStory.likesCount
+        }
+      }));
+      toast.error("Could not update like.");
+    }
+  };
+
+  const handleDelete = async (e) => {
+    e.stopPropagation();
+    setPaused(true);
+    try {
+      await deleteStoryApi(currentStory._id);
+      toast.success("Story deleted.");
+      await onRefresh?.();
+      if (currentGroup.stories.length <= 1) {
+        onClose?.();
+      } else {
+        setStoryIdx(0);
+        setProgress(0);
+        setPaused(false);
+      }
+    } catch (err) {
+      setPaused(false);
+      toast.error(err?.response?.data?.message || "Could not delete story.");
+    }
+  };
+
+  const handleCanvasClick = (e) => {
+    if (showViewers) {
+      setShowViewers(false);
+      setPaused(false);
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    if (clickX < rect.width * 0.33) {
+      goPrev();
+    } else {
+      goNext();
+    }
+  };
+
+  const handleGoProfile = (e) => {
+    e.stopPropagation();
+    if (!currentGroup.companionId) return;
+    onClose?.();
+    navigate(`/companion/${currentGroup.companionId}`);
+  };
+
+  const handleSendReply = (e) => {
+    e.preventDefault();
+    if (!replyText.trim()) return;
+    toast.success(`Reply sent to ${currentGroup.name}!`);
+    setReplyText("");
+  };
+
+  const showPrevArrow =
+    storyIdx > 0 ||
+    (!currentGroup.isMe &&
+      groupIdx > 0 &&
+      !viewerGroups[groupIdx - 1]?.isMe);
+
+  const showNextArrow =
+    storyIdx < currentGroup.stories.length - 1 ||
+    (!currentGroup.isMe && groupIdx < viewerGroups.length - 1);
+
+  return (
+    <div
+      className="ig-svm-backdrop"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Instagram story viewer"
+    >
+      {/* Desktop Prev Button */}
+      {showPrevArrow && (
+        <button
+          type="button"
+          className="ig-svm-arrow prev"
+          onClick={(e) => {
+            e.stopPropagation();
+            goPrev();
+          }}
+          aria-label="Previous story"
+        >
+          <FiChevronLeft />
+        </button>
+      )}
+
+      <div
+        className="ig-svm-stage"
+        onClick={handleCanvasClick}
+        onMouseDown={() => setPaused(true)}
+        onMouseUp={() => setPaused(false)}
+        onTouchStart={() => setPaused(true)}
+        onTouchEnd={() => setPaused(false)}
+        style={{
+          background:
+            currentStory.type === "text" || !currentStory.mediaUrl
+              ? currentStory.bgGradient
+              : "#000000"
+        }}
+      >
+        {/* Instagram Top Segmented Progress Bars */}
+        <div className="ig-svm-progress-row">
+          {currentGroup.stories.map((st, idx) => {
+            let widthPct = 0;
+            if (idx < storyIdx) widthPct = 100;
+            else if (idx === storyIdx) widthPct = progress;
+            return (
+              <div key={st._id || idx} className="ig-svm-progress-track">
+                <div
+                  className="ig-svm-progress-fill"
+                  style={{ width: `${widthPct}%` }}
+                />
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Instagram Top Header */}
+        <div className="ig-svm-header" onClick={(e) => e.stopPropagation()}>
+          <div
+            className={`ig-svm-user ${currentGroup.companionId ? "clickable" : ""}`}
+            onClick={currentGroup.companionId ? handleGoProfile : undefined}
+          >
+            <div className="ig-svm-avatar-ring">
+              <img
+                src={currentGroup.avatar || DEFAULT_AVATAR}
+                alt={currentGroup.name}
+                className="ig-svm-avatar"
+              />
+            </div>
+            <div className="ig-svm-user-info">
+              <span className="ig-svm-username">
+                {currentGroup.isMe ? "Your story" : currentGroup.name}
+                {currentGroup.verified && <FiCheckCircle className="ig-svm-verified" />}
+              </span>
+              <span className="ig-svm-time">{timeAgo(currentStory.createdAt)}</span>
+            </div>
+          </div>
+
+          <div className="ig-svm-header-actions">
+            <button
+              type="button"
+              className="ig-svm-btn"
+              onClick={() => setPaused((p) => !p)}
+              title={paused ? "Play" : "Pause"}
+            >
+              {paused ? <FiPlay /> : <FiPause />}
+            </button>
+            {currentStory.isOwner && (
+              <button
+                type="button"
+                className="ig-svm-btn danger"
+                onClick={handleDelete}
+                title="Delete story"
+              >
+                <FiTrash2 />
+              </button>
+            )}
+            <button
+              type="button"
+              className="ig-svm-btn"
+              onClick={onClose}
+              title="Close"
+            >
+              <FiX />
+            </button>
+          </div>
+        </div>
+
+        {/* Story Main Content Area */}
+        <div className="ig-svm-content">
+          {currentStory.type === "image" && currentStory.mediaUrl ? (
+            <>
+              <img
+                src={currentStory.mediaUrl}
+                alt={currentStory.text || `${currentGroup.name}'s story`}
+                className="ig-svm-media"
+              />
+              {currentStory.text && (
+                <div className="ig-svm-caption-overlay">
+                  <p>{currentStory.text}</p>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="ig-svm-text-canvas">
+              <p>{currentStory.text}</p>
+            </div>
+          )}
+        </div>
+
+        {/* Instagram Bottom Interactive Bar */}
+        <div className="ig-svm-footer" onClick={(e) => e.stopPropagation()}>
+          {currentStory.isOwner ? (
+            /* Story Owner Actions: Stacked Viewer Avatars + "Seen by X" */
+            <div className="ig-svm-owner-bar">
+              <button
+                type="button"
+                className="ig-svm-views-trigger"
+                onClick={() => {
+                  setShowViewers((v) => !v);
+                  setPaused(true);
+                }}
+              >
+                {currentStory.viewers?.length > 0 ? (
+                  <div className="ig-svm-viewer-stack">
+                    {currentStory.viewers.slice(0, 3).map((v, i) => (
+                      <img
+                        key={`${v.user}-${i}`}
+                        src={v.userPhoto || DEFAULT_AVATAR}
+                        alt=""
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <FiEye size={17} />
+                )}
+                <span>Seen by {currentStory.viewsCount}</span>
+              </button>
+              <div className="ig-svm-owner-likes">
+                <FaHeart className="ig-heart-active" size={16} />
+                <span>{liveLike.likesCount}</span>
+              </div>
+            </div>
+          ) : (
+            /* Viewer Reply Input & Like Button (Instagram Style) */
+            <div className="ig-svm-reply-bar">
+              <form className="ig-svm-input-wrap" onSubmit={handleSendReply}>
+                <input
+                  type="text"
+                  placeholder={`Send message to ${currentGroup.name.split(" ")[0]}...`}
+                  value={replyText}
+                  onChange={(e) => setReplyText(e.target.value)}
+                  onFocus={() => setPaused(true)}
+                  onBlur={() => setPaused(false)}
+                />
+                {replyText.trim() && (
+                  <button type="submit" className="ig-svm-send-btn">
+                    <FiSend size={15} />
+                  </button>
+                )}
+              </form>
+
+              <button
+                type="button"
+                className={`ig-svm-heart-btn ${liveLike.likedByMe ? "liked" : ""}`}
+                onClick={handleToggleLike}
+                title="Like story"
+              >
+                {liveLike.likedByMe ? (
+                  <FaHeart className="ig-heart-active" size={24} />
+                ) : (
+                  <FiHeart size={24} />
+                )}
+              </button>
+
+              {currentGroup.companionId && (
+                <button
+                  type="button"
+                  className="ig-svm-profile-pill"
+                  onClick={handleGoProfile}
+                  title="View Profile"
+                >
+                  <FiUser size={18} />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Instagram Bottom Sheet for Story Viewers */}
+        {showViewers && currentStory.isOwner && (
+          <div className="ig-svm-viewers-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="ig-svm-sheet-drag-handle" />
+            <div className="ig-svm-sheet-head">
+              <h3>Seen by {currentStory.viewsCount}</h3>
+              <button
+                type="button"
+                className="ig-svm-sheet-close"
+                onClick={() => {
+                  setShowViewers(false);
+                  setPaused(false);
+                }}
+              >
+                <FiX />
+              </button>
+            </div>
+            <div className="ig-svm-viewers-list">
+              {currentStory.viewers?.length > 0 ? (
+                currentStory.viewers.map((v, idx) => (
+                  <div key={`${v.user}-${idx}`} className="ig-svm-viewer-row">
+                    <img
+                      src={v.userPhoto || DEFAULT_AVATAR}
+                      alt={v.userName}
+                    />
+                    <div className="ig-svm-viewer-info">
+                      <strong>{v.userName}</strong>
+                      <span>{timeAgo(v.viewedAt)} ago</span>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="ig-svm-no-viewers">
+                  <p>No viewers yet</p>
+                  <span>Your story will expire after 24 hours.</span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Desktop Next Button */}
+      {showNextArrow && (
+        <button
+          type="button"
+          className="ig-svm-arrow next"
+          onClick={(e) => {
+            e.stopPropagation();
+            goNext();
+          }}
+          aria-label="Next story"
+        >
+          <FiChevronRight />
+        </button>
+      )}
+    </div>
+  );
+}

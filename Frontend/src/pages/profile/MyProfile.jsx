@@ -24,17 +24,21 @@ import {
   FiShield,
   FiAlertCircle,
   FiClock,
-  FiShare2
+  FiShare2,
+  FiHeart,
+  FiMessageCircle
 } from "react-icons/fi";
 import {
   fetchMyReviewsApi,
   fetchMyKycStatusApi,
-  fetchSubscriptionApi
+  fetchSubscriptionApi,
+  fetchPhotoInteractionsApi
 } from "../../services/apiService";
 import { uploadImageToCloudinary } from "../../services/uploadService";
 import { useSocket } from "../../context/SocketContext";
 import SubscriptionModal from "../../components/subscription/SubscriptionModal";
 import KycVerificationModal from "../../components/verification/KycVerificationModal";
+import PostDetailModal from "../../components/social/PostDetailModal";
 
 const DEFAULT_DP =
   "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=500";
@@ -95,12 +99,23 @@ const MyProfile = () => {
   const [kycData, setKycData] = useState(null);
   const [clientReviews, setClientReviews] = useState([]);
   const [subscription, setSubscription] = useState({ planName: "Free Explorer", active: false });
+  const [photoInteractions, setPhotoInteractions] = useState({});
+  const [postModalIdx, setPostModalIdx] = useState(null);
   const toastTimer = useRef(null);
 
   useEffect(() => {
     if (!user) return;
     fetchMyReviewsApi().then(setClientReviews).catch(() => setClientReviews([]));
     fetchSubscriptionApi().then((sub) => { if (sub) setSubscription(sub); }).catch(() => {});
+    fetchPhotoInteractionsApi(user.id || user._id)
+      .then((list) => {
+        const map = {};
+        (list || []).forEach((item) => {
+          if (item?.photoUrl) map[item.photoUrl] = item;
+        });
+        setPhotoInteractions(map);
+      })
+      .catch(() => {});
     fetchMyKycStatusApi()
       .then((res) => {
         if (res?.verification || res?.kycStatus) {
@@ -118,9 +133,25 @@ const MyProfile = () => {
   useEffect(() => {
     if (!socket) return undefined;
     const handleSubUpdate = (sub) => { if (sub) setSubscription(sub); };
+    const handlePhotoUpdated = (data) => {
+      if (!data?.photoUrl) return;
+      const uid = user?.id || user?._id ? String(user.id || user._id) : null;
+      const likes = Array.isArray(data.likes) ? data.likes.map(String) : [];
+      setPhotoInteractions((prev) => ({
+        ...prev,
+        [data.photoUrl]: {
+          ...data,
+          likedByMe: uid ? likes.includes(uid) : false,
+        },
+      }));
+    };
     socket.on("subscription:updated", handleSubUpdate);
-    return () => socket.off("subscription:updated", handleSubUpdate);
-  }, [socket]);
+    socket.on("photo:updated", handlePhotoUpdated);
+    return () => {
+      socket.off("subscription:updated", handleSubUpdate);
+      socket.off("photo:updated", handlePhotoUpdated);
+    };
+  }, [socket, user?.id, user?._id]);
 
   const currentDp = photos[0] || DEFAULT_DP;
   const displayName = `${profile?.firstName || firstName} ${profile?.lastName || lastName}`.trim();
@@ -479,39 +510,68 @@ const MyProfile = () => {
           </div>
 
           <div className="vp-photo-grid">
-            {photos.map((p, idx) => (
-              <figure key={p + idx} className="vp-photo">
-                <img src={p} alt={`Photo ${idx + 1}`} loading="lazy" />
-                {idx === 0 && (
-                  <span className="vp-photo-badge">
-                    <FiStar size={12} /> Profile picture
-                  </span>
-                )}
-                <figcaption className="vp-photo-bar">
-                  {idx !== 0 ? (
-                    <button
-                      type="button"
-                      className="vp-mini"
-                      onClick={() => handleSetAsDp(idx)}
-                    >
-                      <FiCheck size={13} /> Set as DP
-                    </button>
-                  ) : (
-                    <span />
+            {photos.map((p, idx) => {
+              const stats = photoInteractions[p] || { likesCount: 0, likedByMe: false, comments: [] };
+              const cLen = Array.isArray(stats.comments) ? stats.comments.length : 0;
+              return (
+                <figure
+                  key={p + idx}
+                  className="vp-photo"
+                  style={{ cursor: "pointer" }}
+                  onClick={() => setPostModalIdx(idx)}
+                >
+                  <img src={p} alt={`Photo ${idx + 1}`} loading="lazy" />
+                  {idx === 0 && (
+                    <span className="vp-photo-badge">
+                      <FiStar size={12} /> Profile picture
+                    </span>
                   )}
-                  {photos.length > 1 && (
-                    <button
-                      type="button"
-                      className="vp-mini vp-mini-icon"
-                      onClick={() => handleDeletePhoto(idx)}
-                      aria-label="Delete photo"
-                    >
-                      <FiTrash2 size={14} />
-                    </button>
-                  )}
-                </figcaption>
-              </figure>
-            ))}
+                  <figcaption className="vp-photo-bar">
+                    <div className="d-flex align-items-center gap-1.5">
+                      <button
+                        type="button"
+                        className="vp-mini"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPostModalIdx(idx);
+                        }}
+                        title="View Likes & Comments"
+                      >
+                        <FiHeart size={12} fill={stats.likedByMe ? "currentColor" : "none"} /> {stats.likesCount || 0}
+                        <span className="ms-1 d-inline-flex align-items-center gap-1">
+                          <FiMessageCircle size={12} /> {cLen}
+                        </span>
+                      </button>
+                      {idx !== 0 && (
+                        <button
+                          type="button"
+                          className="vp-mini"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleSetAsDp(idx);
+                          }}
+                        >
+                          <FiCheck size={13} /> Set DP
+                        </button>
+                      )}
+                    </div>
+                    {photos.length > 1 && (
+                      <button
+                        type="button"
+                        className="vp-mini vp-mini-icon"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeletePhoto(idx);
+                        }}
+                        aria-label="Delete photo"
+                      >
+                        <FiTrash2 size={14} />
+                      </button>
+                    )}
+                  </figcaption>
+                </figure>
+              );
+            })}
 
             <button
               type="button"
@@ -880,6 +940,33 @@ const MyProfile = () => {
           setKycData(record);
           showToast("🎉 18+ Government ID Verified Successfully!");
         }}
+      />
+      <PostDetailModal
+        show={postModalIdx !== null}
+        onClose={() => setPostModalIdx(null)}
+        companion={{
+          _id: user?.id || user?._id,
+          id: user?.id || user?._id,
+          firstName: firstName || user?.firstName || "You",
+          lastName: lastName || user?.lastName || "",
+          photos,
+          area,
+          city,
+          bio,
+          idProofVerified: kycData?.verified
+        }}
+        photos={photos}
+        initialIdx={postModalIdx ?? 0}
+        interactions={photoInteractions}
+        onInteractionUpdate={(updated) => {
+          if (!updated?.photoUrl) return;
+          setPhotoInteractions((prev) => ({
+            ...prev,
+            [updated.photoUrl]: updated
+          }));
+        }}
+        onShowToast={showToast}
+        isOwner={true}
       />
     </div>
   );

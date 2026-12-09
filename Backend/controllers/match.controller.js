@@ -31,6 +31,9 @@ const createMatch = asyncHandler(async (req, res) => {
 
   const companion = await resolveCompanion(companionId);
   if (!companion) throw ApiError.notFound("Companion not found.");
+  if (companion.user && companion.user.toString() === req.user._id.toString()) {
+    throw ApiError.badRequest("You cannot match with your own profile.");
+  }
 
   let match = await Match.findOne({
     user: req.user._id,

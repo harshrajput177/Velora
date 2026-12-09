@@ -1,19 +1,35 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   FiHeart,
   FiMapPin,
   FiCheckCircle,
-  FiZap,
   FiMessageCircle,
-  FiClock,
-  FiCamera,
-  FiArrowRight
+  FiShare2,
+  FiChevronLeft,
+  FiChevronRight,
+  FiSend
 } from "react-icons/fi";
 import confetti from "canvas-confetti";
-import { fetchCompanionMoments, openConversationApi } from "../../services/apiService";
+import {
+  fetchCompanionMoments,
+  openConversationApi,
+  togglePhotoLikeApi
+} from "../../services/apiService";
 import { useAuth } from "../../context/AuthContext";
+import { useSocket } from "../../context/SocketContext";
+import { toast } from "../../utils/toast";
+import PostDetailModal from "../social/PostDetailModal";
 import "./SnapMomentsSection.css";
+
+const CATEGORIES = [
+  { id: "all", label: "All" },
+  { id: "coffee", label: "☕ Coffee" },
+  { id: "dinner", label: "🍷 Dining" },
+  { id: "shopping", label: "🛍️ Shopping" },
+  { id: "event", label: "🥂 Events" },
+  { id: "movie", label: "🎬 Movies" }
+];
 
 const buildMomentFromCompanion = (c) => {
   const mainPhoto = c.photos?.[1] || c.photos?.[0] || "";
@@ -30,18 +46,24 @@ const buildMomentFromCompanion = (c) => {
 
   return {
     id: `moment-${c._id || c.id}`,
-    companionId: c._id || c.id,
+    companionId: String(c._id || c.id),
     name: c.firstName,
     gender: c.gender,
     avatar: c.photos?.[0] || "",
     photo: mainPhoto,
+    photoUrl: mainPhoto,
     caption: c.bio,
     location: `${c.area}, ${c.city}`,
     activity: firstActivity,
     activityId: category,
     time: c.availableNow ? "Active now" : "Recently online",
+    isOnline: Boolean(c.availableNow),
     rate: c.hourlyRate,
-    likes: Math.max(1, (c.reviewCount || 1) * 5),
+    likesCount: 0,
+    likedByMe: false,
+    likedUsers: [],
+    commentsCount: 0,
+    comments: [],
     category,
     companion: c
   };
@@ -49,44 +71,178 @@ const buildMomentFromCompanion = (c) => {
 
 const SnapMomentsSection = ({ onOpenBookingModal, companions = null }) => {
   const navigate = useNavigate();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  const { socket } = useSocket() || {};
+  const myId = user?.id || user?._id ? String(user.id || user._id) : null;
+
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [fetchedMoments, setFetchedMoments] = useState([]);
-  const [likesState, setLikesState] = useState({});
+  const [interactionsMap, setInteractionsMap] = useState({});
+  const [activeModalSnap, setActiveModalSnap] = useState(null);
+  const [burstMap, setBurstMap] = useState({});
+  const [scrollState, setScrollState] = useState({ left: false, right: false });
+  const lastTapRef = useRef({});
+  const trackRef = useRef(null);
 
+  // Always fetch real PhotoInteraction stats from backend so likes & comments are live & persistent
   useEffect(() => {
-    if (Array.isArray(companions)) return;
+    let active = true;
     fetchCompanionMoments()
-      .then((list) => setFetchedMoments(list))
-      .catch(() => setFetchedMoments([]));
-  }, [companions]);
+      .then((list) => {
+        if (!active) return;
+        const filtered = myId
+          ? list.filter((m) => String(m.companion?.user || m.companionId || "") !== myId)
+          : list;
+        setFetchedMoments(filtered);
+
+        const nextMap = {};
+        filtered.forEach((m) => {
+          const url = m.photoUrl || m.photo;
+          if (url) {
+            nextMap[url] = {
+              companionId: String(m.companionId),
+              photoUrl: url,
+              likesCount: m.likesCount ?? m.likes ?? 0,
+              likedByMe: Boolean(m.likedByMe),
+              likedUsers: Array.isArray(m.likedUsers) ? m.likedUsers : [],
+              commentsCount: m.commentsCount ?? (m.comments?.length || 0),
+              comments: Array.isArray(m.comments) ? m.comments : []
+            };
+          }
+        });
+        setInteractionsMap((prev) => ({ ...nextMap, ...prev }));
+      })
+      .catch(() => {
+        if (active) setFetchedMoments([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [myId]);
+
+  // Real-time Socket.io sync for likes & comments across users
+  useEffect(() => {
+    if (!socket) return undefined;
+    const handlePhotoUpdated = (data) => {
+      if (!data?.photoUrl) return;
+      const likes = Array.isArray(data.likes) ? data.likes.map(String) : [];
+      setInteractionsMap((prev) => ({
+        ...prev,
+        [data.photoUrl]: {
+          companionId: String(data.companionId || prev[data.photoUrl]?.companionId || ""),
+          photoUrl: data.photoUrl,
+          likesCount: typeof data.likesCount === "number" ? data.likesCount : likes.length,
+          likedByMe: myId ? likes.includes(myId) : Boolean(prev[data.photoUrl]?.likedByMe),
+          likes,
+          likedUsers: Array.isArray(data.likedUsers)
+            ? data.likedUsers
+            : prev[data.photoUrl]?.likedUsers || [],
+          commentsCount: Array.isArray(data.comments) ? data.comments.length : 0,
+          comments: Array.isArray(data.comments) ? data.comments : []
+        }
+      }));
+    };
+    socket.on("photo:updated", handlePhotoUpdated);
+    return () => socket.off("photo:updated", handlePhotoUpdated);
+  }, [socket, myId]);
 
   const moments = useMemo(() => {
     if (Array.isArray(companions)) {
-      return companions.slice(0, 10).map(buildMomentFromCompanion);
+      return companions
+        .filter((c) => !myId || String(c.userId || c.user || "") !== myId)
+        .slice(0, 12)
+        .map(buildMomentFromCompanion);
     }
     return fetchedMoments;
-  }, [companions, fetchedMoments]);
+  }, [companions, fetchedMoments, myId]);
 
-  const handleLike = (e, snapId) => {
-    e.stopPropagation();
-    setLikesState((prev) => {
-      const base = moments.find((m) => m.id === snapId)?.likes || 10;
-      const current = prev[snapId] || { count: base, liked: false };
-      const nextLiked = !current.liked;
-      if (nextLiked) {
-        try {
-          confetti({ particleCount: 35, spread: 50, origin: { y: 0.7 } });
-        } catch {}
-      }
-      return {
-        ...prev,
-        [snapId]: {
-          count: current.count + (nextLiked ? 1 : -1),
-          liked: nextLiked
-        }
-      };
+  const filteredSnaps = useMemo(
+    () => moments.filter((s) => selectedCategory === "all" || s.category === selectedCategory),
+    [moments, selectedCategory]
+  );
+
+  // Only show category chips that actually have posts
+  const availableCategories = useMemo(() => {
+    const present = new Set(moments.map((m) => m.category));
+    return CATEGORIES.filter((c) => c.id === "all" || present.has(c.id));
+  }, [moments]);
+
+  const updateScrollState = useCallback(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    setScrollState({
+      left: el.scrollLeft > 8,
+      right: el.scrollLeft + el.clientWidth < el.scrollWidth - 8
     });
+  }, []);
+
+  useEffect(() => {
+    updateScrollState();
+    window.addEventListener("resize", updateScrollState);
+    return () => window.removeEventListener("resize", updateScrollState);
+  }, [filteredSnaps, updateScrollState]);
+
+  const scrollTrack = (dir) => {
+    const el = trackRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * Math.max(el.clientWidth * 0.8, 300), behavior: "smooth" });
+  };
+
+  const handleCategoryChange = (id) => {
+    setSelectedCategory(id);
+    if (trackRef.current) trackRef.current.scrollTo({ left: 0, behavior: "smooth" });
+  };
+
+  const handleInteractionUpdate = (updated) => {
+    if (!updated?.photoUrl) return;
+    setInteractionsMap((prev) => ({
+      ...prev,
+      [updated.photoUrl]: updated
+    }));
+  };
+
+  const triggerBurst = (snapId) => {
+    setBurstMap((prev) => ({ ...prev, [snapId]: true }));
+    setTimeout(() => {
+      setBurstMap((prev) => ({ ...prev, [snapId]: false }));
+    }, 750);
+  };
+
+  const handleToggleLike = async (e, snap, onlyIfNotLiked = false) => {
+    if (e) e.stopPropagation();
+    if (!isAuthenticated) return navigate("/login");
+
+    const url = snap.photoUrl || snap.photo;
+    const cur = interactionsMap[url];
+    if (onlyIfNotLiked && cur?.likedByMe) {
+      triggerBurst(snap.id);
+      return;
+    }
+
+    try {
+      const updated = await togglePhotoLikeApi(snap.companionId, url);
+      if (updated) {
+        handleInteractionUpdate(updated);
+        if (updated.likedByMe) {
+          triggerBurst(snap.id);
+          try {
+            confetti({ particleCount: 28, spread: 48, origin: { y: 0.7 } });
+          } catch {}
+        }
+      }
+    } catch {
+      /* ignore silent failure */
+    }
+  };
+
+  const handlePhotoTap = (e, snap) => {
+    e.stopPropagation();
+    const now = Date.now();
+    const prev = lastTapRef.current[snap.id] || 0;
+    lastTapRef.current[snap.id] = now;
+    if (now - prev < 280) {
+      handleToggleLike(e, snap, true);
+    }
   };
 
   const handleChat = async (e, snap) => {
@@ -96,253 +252,274 @@ const SnapMomentsSection = ({ onOpenBookingModal, companions = null }) => {
       const convo = await openConversationApi(snap.companionId);
       navigate(`/messages?convo=${convo._id}`);
     } catch (err) {
-      alert(err.message || "Could not open chat.");
+      toast.error(err.message || "Could not open chat.");
     }
   };
 
-  const filteredSnaps = moments.filter((s) => {
-    if (selectedCategory === "all") return true;
-    return s.category === selectedCategory;
-  });
+  const handleShare = async (e, snap) => {
+    e.stopPropagation();
+    const url = `${window.location.origin}/companion/${snap.companionId}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: `${snap.name} on Velora`,
+          text: snap.caption || `Check out ${snap.name}'s post on Velora`,
+          url
+        });
+      } else {
+        await navigator.clipboard.writeText(url);
+        toast.success("Post link copied!");
+      }
+    } catch {
+      /* cancelled */
+    }
+  };
 
   if (moments.length === 0) return null;
 
+  const modalPhotos = activeModalSnap
+    ? activeModalSnap.companion?.photos?.length
+      ? activeModalSnap.companion.photos
+      : [activeModalSnap.photo]
+    : [];
+  const modalInitialIdx = activeModalSnap
+    ? Math.max(0, modalPhotos.indexOf(activeModalSnap.photo))
+    : 0;
+
   return (
-    <section className="velora-photo-snaps-section py-4 my-2">
+    <section className="snap-section" aria-labelledby="snap-section-title">
       {/* Header */}
-      <div className="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-3 px-1">
-        <div>
-          <div className="d-flex align-items-center gap-2 mb-1">
-            <span
-              className="badge rounded-pill bg-danger px-2.5 py-1 text-white fw-bold d-inline-flex align-items-center gap-1"
-              style={{ fontSize: "0.72rem" }}
-            >
-              <FiCamera size={12} /> DAILY PHOTO DROPS
+      <header className="snap-head">
+        <div className="snap-head-text">
+          <h2 id="snap-section-title" className="snap-title">
+            Recent moments
+            <span className="snap-live" title="Likes and comments update live">
+              <span className="snap-live-dot" /> Live
             </span>
-            <span className="badge rounded-pill bg-light text-muted border" style={{ fontSize: "0.72rem" }}>
-              ⚡ Real-time Snaps
-            </span>
-          </div>
-          <h3 className="fw-bold mb-1 text-dark" style={{ letterSpacing: "-0.025em" }}>
-            Today's Companion Moments & Plans
-          </h3>
-          <p className="text-muted small mb-0">
-            Real photos posted today across Delhi NCR. Pick a plan or tap to rent instantly.
+          </h2>
+          <p className="snap-subtitle">
+            Double-tap a photo to like it. Open a post to comment or message the member.
           </p>
         </div>
 
-        {/* Category Pills */}
-        <div className="d-flex gap-1.5 overflow-auto pb-1" style={{ scrollbarWidth: "none" }}>
-          {[
-            { id: "all", label: "All Snaps" },
-            { id: "coffee", label: "☕ Coffee & Cafes" },
-            { id: "dinner", label: "🍷 Fine Dining" },
-            { id: "shopping", label: "🛍️ Shopping" },
-            { id: "event", label: "🥂 Plus-One" },
-            { id: "movie", label: "🎬 Movies" }
-          ].map((cat) => (
+        <div className="snap-head-controls">
+          <div className="snap-cat-strip" role="tablist" aria-label="Filter posts by activity">
+            {availableCategories.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                role="tab"
+                aria-selected={selectedCategory === cat.id}
+                onClick={() => handleCategoryChange(cat.id)}
+                className={`snap-chip ${selectedCategory === cat.id ? "is-active" : ""}`}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
+          <div className="snap-arrows" aria-hidden="false">
             <button
-              key={cat.id}
               type="button"
-              onClick={() => setSelectedCategory(cat.id)}
-              className={`btn btn-sm rounded-pill px-3 py-1.5 fw-semibold transition-all ${
-                selectedCategory === cat.id
-                  ? "btn-danger text-white shadow-sm"
-                  : "btn-light border text-muted"
-              }`}
-              style={{ fontSize: "0.8rem", whiteSpace: "nowrap" }}
+              className="snap-arrow"
+              onClick={() => scrollTrack(-1)}
+              disabled={!scrollState.left}
+              aria-label="Scroll posts left"
             >
-              {cat.label}
+              <FiChevronLeft size={18} />
             </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Snaps Scroll Track / Grid */}
-      <div
-        className="d-flex gap-3 overflow-auto pb-3 pt-1 px-1"
-        style={{
-          scrollSnapType: "x mandatory",
-          scrollbarWidth: "none",
-          msOverflowStyle: "none",
-          WebkitOverflowScrolling: "touch"
-        }}
-      >
-        {filteredSnaps.map((snap) => {
-          const userLiked = likesState[snap.id]?.liked;
-          const likeCount = likesState[snap.id]?.count || snap.likes;
-
-          return (
-            <div
-              key={snap.id}
-              className="velora-snap-card card border-0 shadow-sm rounded-4 overflow-hidden flex-shrink-0 bg-white"
-              style={{
-                width: "285px",
-                scrollSnapAlign: "start",
-                transition: "transform 0.2s ease, box-shadow 0.2s ease",
-                cursor: "pointer"
-              }}
-              onClick={() => navigate(`/companion/${snap.companionId}`)}
+            <button
+              type="button"
+              className="snap-arrow"
+              onClick={() => scrollTrack(1)}
+              disabled={!scrollState.right}
+              aria-label="Scroll posts right"
             >
-              {/* Photo Canvas with Overlay Badges */}
-              <div className="position-relative" style={{ height: "300px" }}>
-                <img
-                  src={snap.photo}
-                  alt={snap.name}
-                  className="w-100 h-100 object-fit-cover"
-                  loading="lazy"
-                />
+              <FiChevronRight size={18} />
+            </button>
+          </div>
+        </div>
+      </header>
 
-                {/* Top Location & Rate Tag */}
-                <div
-                  className="position-absolute top-0 start-0 w-100 p-2.5 d-flex align-items-center justify-content-between"
-                  style={{
-                    background: "linear-gradient(180deg, rgba(0,0,0,0.65) 0%, transparent 100%)",
-                    zIndex: 2
-                  }}
-                >
-                  <span
-                    className="badge rounded-pill bg-dark bg-opacity-75 text-white border border-light border-opacity-25 d-flex align-items-center gap-1"
-                    style={{ fontSize: "0.72rem" }}
+      {/* Cards */}
+      {filteredSnaps.length === 0 ? (
+        <div className="snap-empty">
+          <p className="snap-empty-title">No posts in this category yet</p>
+          <p className="snap-empty-text">Try another activity or view all posts.</p>
+          <button type="button" className="snap-btn snap-btn-soft" onClick={() => handleCategoryChange("all")}>
+            Show all posts
+          </button>
+        </div>
+      ) : (
+        <div className="snap-track-wrap">
+          <div className="snap-track" ref={trackRef} onScroll={updateScrollState}>
+            {filteredSnaps.map((snap) => {
+              const url = snap.photoUrl || snap.photo;
+              const live = interactionsMap[url] || snap;
+              const userLiked = Boolean(live.likedByMe);
+              const likeCount = live.likesCount ?? snap.likesCount ?? 0;
+              const comments = Array.isArray(live.comments) ? live.comments : [];
+              const commentsCount = live.commentsCount ?? comments.length;
+              const latestComment = comments.length > 0 ? comments[comments.length - 1] : null;
+              const city = (snap.location || "").split(",")[0];
+
+              return (
+                <article key={snap.id} className="snap-card">
+                  {/* Media */}
+                  <div
+                    className="snap-media"
+                    onClick={(e) => handlePhotoTap(e, snap)}
+                    onDoubleClick={(e) => handleToggleLike(e, snap, true)}
                   >
-                    <FiMapPin size={11} className="text-danger" />
-                    {snap.location.split(",")[0]}
-                  </span>
+                    <img
+                      src={snap.photo}
+                      alt={`${snap.name}'s post`}
+                      className="snap-photo-img"
+                      loading="lazy"
+                      draggable="false"
+                    />
+                    <div className="snap-media-shade" aria-hidden="true" />
 
-                  <span
-                    className="badge rounded-pill bg-danger text-white fw-bold shadow-sm"
-                    style={{ fontSize: "0.72rem" }}
-                  >
-                    ₹{snap.rate}/hr
-                  </span>
-                </div>
-
-                {/* Heart Like Floating Button */}
-                <button
-                  type="button"
-                  onClick={(e) => handleLike(e, snap.id)}
-                  className="btn p-2 rounded-circle text-white position-absolute shadow border-0"
-                  style={{
-                    bottom: "12px",
-                    right: "12px",
-                    backgroundColor: userLiked ? "rgba(225, 29, 72, 0.95)" : "rgba(0,0,0,0.55)",
-                    backdropFilter: "blur(8px)",
-                    zIndex: 2,
-                    width: "38px",
-                    height: "38px",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center"
-                  }}
-                  title="Like Photo Snap"
-                >
-                  <FiHeart size={18} className={userLiked ? "fill-white" : ""} />
-                </button>
-              </div>
-
-              {/* Card Body */}
-              <div className="p-3 d-flex flex-column justify-content-between" style={{ minHeight: "175px" }}>
-                <div>
-                  {/* Companion Header */}
-                  <div className="d-flex align-items-center justify-content-between mb-2">
-                    <div className="d-flex align-items-center gap-2">
-                      <img
-                        src={snap.avatar}
-                        alt={snap.name}
-                        className="rounded-circle object-fit-cover shadow-sm"
-                        style={{ width: "32px", height: "32px", border: "1.5px solid #e11d48" }}
-                      />
-                      <div>
-                        <div className="d-flex align-items-center gap-1">
-                          <span className="fw-bold small text-dark">{snap.name}</span>
-                          <FiCheckCircle size={12} className="text-warning fill-warning" />
-                        </div>
-                        <span className="text-muted" style={{ fontSize: "0.7rem" }}>
-                          <FiClock size={10} className="me-0.5" /> {snap.time}
+                    <button
+                      type="button"
+                      className="snap-author"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(`/companion/${snap.companionId}`);
+                      }}
+                      aria-label={`View ${snap.name}'s profile`}
+                    >
+                      <span className="snap-avatar">
+                        <img src={snap.avatar || snap.photo} alt="" />
+                        {snap.isOnline && <span className="snap-online" />}
+                      </span>
+                      <span className="snap-author-text">
+                        <span className="snap-author-name">
+                          {snap.name}
+                          <FiCheckCircle size={12} className="snap-verified" />
                         </span>
+                        <span className="snap-author-meta">
+                          <FiMapPin size={10} /> {city} · {snap.time}
+                        </span>
+                      </span>
+                    </button>
+
+                    <span className="snap-rate">₹{snap.rate}/hr</span>
+                    <span className="snap-activity">{snap.activity}</span>
+
+                    {burstMap[snap.id] && (
+                      <div className="snap-heart-burst" aria-hidden="true">
+                        <FiHeart size={76} fill="currentColor" />
                       </div>
+                    )}
+                  </div>
+
+                  {/* Body */}
+                  <div className="snap-body">
+                    <div className="snap-actions">
+                      <button
+                        type="button"
+                        onClick={(e) => handleToggleLike(e, snap)}
+                        className={`snap-ig-btn ${userLiked ? "is-liked" : ""}`}
+                        aria-label={userLiked ? "Unlike post" : "Like post"}
+                        aria-pressed={userLiked}
+                      >
+                        <FiHeart size={20} fill={userLiked ? "currentColor" : "none"} />
+                        <span>{likeCount}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setActiveModalSnap(snap);
+                        }}
+                        className="snap-ig-btn"
+                        aria-label="Open comments"
+                      >
+                        <FiMessageCircle size={20} />
+                        <span>{commentsCount}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => handleShare(e, snap)}
+                        className="snap-ig-btn snap-ig-share"
+                        aria-label="Share post"
+                      >
+                        <FiShare2 size={19} />
+                      </button>
                     </div>
 
-                    <span className="text-muted small fw-semibold" style={{ fontSize: "0.75rem" }}>
-                      ❤️ {likeCount}
-                    </span>
-                  </div>
+                    {snap.caption ? (
+                      <p className="snap-caption">
+                        <strong>{snap.name}</strong> {snap.caption}
+                      </p>
+                    ) : null}
 
-                  {/* Caption */}
-                  <p
-                    className="text-secondary small mb-2 text-truncate-2"
-                    style={{
-                      fontSize: "0.82rem",
-                      lineHeight: "1.4",
-                      display: "-webkit-box",
-                      WebkitLineClamp: 2,
-                      WebkitBoxOrient: "vertical",
-                      overflow: "hidden"
-                    }}
-                  >
-                    "{snap.caption}"
-                  </p>
-
-                  <div className="mb-3">
-                    <span
-                      className="badge rounded-pill px-2.5 py-1"
-                      style={{
-                        background: "#FFF1F4",
-                        color: "#be123c",
-                        border: "1px solid #fecdd3",
-                        fontSize: "0.72rem",
-                        fontWeight: 600
-                      }}
+                    <button
+                      type="button"
+                      className="snap-comment-preview"
+                      onClick={() => setActiveModalSnap(snap)}
                     >
-                      🎯 {snap.activity}
-                    </span>
+                      {latestComment ? (
+                        <span className="snap-comment-latest">
+                          <strong>{latestComment.userName}</strong> {latestComment.text}
+                        </span>
+                      ) : null}
+                      <span className="snap-comment-cta">
+                        {commentsCount > 1
+                          ? `View all ${commentsCount} comments`
+                          : commentsCount === 1
+                          ? "Reply to this comment"
+                          : "Be the first to comment"}
+                      </span>
+                    </button>
+
+                    <div className="snap-footer">
+                      <button
+                        type="button"
+                        onClick={(e) => handleChat(e, snap)}
+                        className="snap-btn snap-btn-soft"
+                      >
+                        <FiSend size={14} /> Message
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/companion/${snap.companionId}`)}
+                        className="snap-btn snap-btn-primary"
+                      >
+                        View profile
+                      </button>
+                    </div>
                   </div>
-                </div>
+                </article>
+              );
+            })}
+          </div>
+          {scrollState.left && <span className="snap-fade snap-fade-left" aria-hidden="true" />}
+          {scrollState.right && <span className="snap-fade snap-fade-right" aria-hidden="true" />}
+        </div>
+      )}
 
-                {/* Bottom Actions */}
-                <div className="d-flex align-items-center gap-2 pt-2 border-top">
-                  <button
-                    type="button"
-                    onClick={(e) => handleChat(e, snap)}
-                    className="btn btn-sm btn-light border rounded-pill px-2.5 py-1.5 text-muted d-flex align-items-center gap-1"
-                    style={{ fontSize: "0.78rem" }}
-                    title="Chat with companion"
-                  >
-                    <FiMessageCircle size={13} /> Chat
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (onOpenBookingModal) {
-                        onOpenBookingModal({
-                          userId: snap.companionId,
-                          id: snap.companionId,
-                          firstName: snap.name,
-                          photos: [snap.avatar, snap.photo],
-                          hourlyRate: snap.rate,
-                          area: snap.location,
-                          gender: snap.gender
-                        });
-                      } else {
-                        navigate(`/companion/${snap.companionId}`);
-                      }
-                    }}
-                    className="btn btn-sm btn-primary-custom rounded-pill px-3 py-1.5 text-white fw-bold d-flex align-items-center justify-content-center gap-1 flex-grow-1 shadow-sm"
-                    style={{
-                      background: "linear-gradient(135deg, #e11d48 0%, #be123c 100%)",
-                      fontSize: "0.78rem"
-                    }}
-                  >
-                    <FiZap size={13} /> Rent {snap.name}
-                  </button>
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      {/* Full post modal */}
+      <PostDetailModal
+        show={Boolean(activeModalSnap)}
+        onClose={() => setActiveModalSnap(null)}
+        companion={
+          activeModalSnap
+            ? {
+                ...(activeModalSnap.companion || {}),
+                _id: activeModalSnap.companionId,
+                firstName: activeModalSnap.name,
+                photos: modalPhotos,
+                bio: activeModalSnap.caption
+              }
+            : null
+        }
+        photos={modalPhotos}
+        initialIdx={modalInitialIdx}
+        interactions={interactionsMap}
+        onInteractionUpdate={handleInteractionUpdate}
+        onShowToast={(msg, type) => toast.show(msg, type)}
+      />
     </section>
   );
 };

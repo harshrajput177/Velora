@@ -23,6 +23,9 @@ const createBooking = asyncHandler(async (req, res) => {
   const companion = await resolveCompanionById(companionId);
 
   if (!companion) throw ApiError.notFound("Companion not found.");
+  if (companion.user && companion.user.toString() === req.user._id.toString()) {
+    throw ApiError.badRequest("You cannot book your own profile.");
+  }
   if (!companion.availableNow) {
     throw ApiError.badRequest(`${companion.firstName} is currently not available for new bookings.`);
   }

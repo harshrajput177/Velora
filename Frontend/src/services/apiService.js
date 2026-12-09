@@ -55,6 +55,35 @@ export const deleteCompanionPhotoApi = async (id, index) => {
   return res?.data;
 };
 
+export const fetchPhotoInteractionsApi = async (id) => {
+  const res = await api.get(`/companions/${id}/photo-interactions`);
+  return res?.data?.interactions || [];
+};
+
+export const togglePhotoLikeApi = async (id, photoUrl) => {
+  const res = await api.post(`/companions/${id}/photos/like`, { photoUrl });
+  return res?.data?.interaction;
+};
+
+export const addPhotoCommentApi = async (id, photoUrl, text, replyTo = null) => {
+  const payload = replyTo ? { photoUrl, text, replyTo } : { photoUrl, text };
+  const res = await api.post(`/companions/${id}/photos/comment`, payload);
+  return res?.data;
+};
+
+export const toggleCommentLikeApi = async (id, commentId, photoUrl) => {
+  const res = await api.post(`/companions/${id}/photos/comment/${commentId}/like`, { photoUrl });
+  return res?.data?.interaction;
+};
+
+export const deletePhotoCommentApi = async (id, commentId, photoUrl) => {
+  const res = await api.delete(`/companions/${id}/photos/comment/${commentId}`, {
+    data: { photoUrl },
+    params: { photoUrl }
+  });
+  return res?.data?.interaction;
+};
+
 /* ==================== BOOKINGS ==================== */
 export const fetchBookingsApi = async (params = {}) => {
   const res = await api.get("/bookings", { params });
@@ -178,5 +207,31 @@ export const fetchMyKycStatusApi = async () => {
 
 export const submitKycApi = async (payload) => {
   const res = await api.post("/kyc/submit", payload);
+  return res?.data;
+};
+
+/* ==================== STORIES (24H INSTAGRAM-STYLE) ==================== */
+export const fetchStoriesApi = async () => {
+  const res = await api.get("/stories");
+  return res?.data?.groups || [];
+};
+
+export const createStoryApi = async (payload) => {
+  const res = await api.post("/stories", payload);
+  return res?.data?.story;
+};
+
+export const viewStoryApi = async (storyId) => {
+  const res = await api.post(`/stories/${storyId}/view`);
+  return res?.data;
+};
+
+export const toggleStoryLikeApi = async (storyId) => {
+  const res = await api.post(`/stories/${storyId}/like`);
+  return res?.data;
+};
+
+export const deleteStoryApi = async (storyId) => {
+  const res = await api.delete(`/stories/${storyId}`);
   return res?.data;
 };

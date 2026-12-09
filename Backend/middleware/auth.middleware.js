@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+const Wallet = require("../models/Wallet");
 const ApiError = require("../utils/ApiError");
 const asyncHandler = require("../utils/asyncHandler");
 const { ROLES } = require("../config/constants");
@@ -96,4 +97,36 @@ const isAdmin = authorize(ROLES.ADMIN);
 const isClient = authorize(ROLES.CLIENT, ROLES.ADMIN);
 const isCompanion = authorize(ROLES.COMPANION, ROLES.ADMIN);
 
-module.exports = { protect, optionalAuth, authorize, isAdmin, isClient, isCompanion };
+/**
+ * Premium gate — requires an active, non-expired subscription.
+ * Must be used after `protect` so req.user is available.
+ * Admins bypass the check.
+ */
+const requirePremium = asyncHandler(async (req, res, next) => {
+  if (!req.user) {
+    throw ApiError.unauthorized("Authentication required.");
+  }
+  if (req.user.role === ROLES.ADMIN) {
+    req.isPremium = true;
+    return next();
+  }
+
+  const wallet = await Wallet.findOne({ user: req.user._id }).lean();
+  const sub = wallet?.subscription;
+
+  if (
+    sub &&
+    sub.active === true &&
+    sub.expiresAt &&
+    new Date(sub.expiresAt) > new Date()
+  ) {
+    req.isPremium = true;
+    return next();
+  }
+
+  throw ApiError.forbidden(
+    "Premium membership required. Please upgrade your plan to access this feature."
+  );
+});
+
+module.exports = { protect, optionalAuth, authorize, isAdmin, isClient, isCompanion, requirePremium };

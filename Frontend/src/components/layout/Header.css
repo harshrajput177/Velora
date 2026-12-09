@@ -596,7 +596,11 @@
 
 @media (max-width: 480px) {
   .velora-navbar-wrapper {
-    padding: 8px 12px;
+    padding: 6px 12px;
+    box-shadow: 0 2px 14px rgba(20, 8, 23, 0.04);
+  }
+  .velora-navbar-container {
+    height: 46px;
   }
   .velora-brand {
     gap: 8px;
@@ -617,8 +621,26 @@
   .velora-actions {
     gap: 6px;
   }
+  .header-icon-btn,
+  .header-profile-btn {
+    height: 34px;
+  }
+  .header-icon-btn {
+    width: 34px;
+  }
+  .header-icon-btn:active,
+  .header-profile-btn:active {
+    transform: scale(0.94);
+  }
+  .header-profile-name {
+    display: none;
+  }
+  .header-profile-btn {
+    padding: 2px 7px 2px 2px;
+    gap: 4px;
+  }
   .velora-profile-popover {
     right: -4px;
-    width: 260px;
+    width: min(275px, calc(100vw - 20px));
   }
 }

@@ -22,6 +22,9 @@ const openConversation = asyncHandler(async (req, res) => {
 
   // If companion is linked to a User, that user is the second participant
   const companionUserId = companion.user;
+  if (companionUserId && companionUserId.toString() === req.user._id.toString()) {
+    throw ApiError.badRequest("You cannot start a conversation with yourself.");
+  }
 
   let conversation;
   if (companionUserId) {

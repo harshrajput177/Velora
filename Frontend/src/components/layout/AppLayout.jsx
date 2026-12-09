@@ -4,7 +4,8 @@ import Header from "./Header";
 import BottomNavigation from "./BottomNavigation";
 
 import { useSafety } from "../../context/SafetyContext";
-import { FiShield, FiCheckCircle } from "react-icons/fi";
+import { FiShield, FiCheckCircle, FiAlertCircle } from "react-icons/fi";
+import { VELORA_TOAST_EVENT } from "../../utils/toast";
 import "./AppLayout.css";
 
 // How much space the bottom navigation takes up at the bottom of the screen.
@@ -62,6 +63,23 @@ const AppLayout = () => {
   const navWrapRef = useRef(null);
   const mainRef = useRef(null);
   const [chatHeight, setChatHeight] = useState(null);
+  const [globalToast, setGlobalToast] = useState(null);
+  const toastTimerRef = useRef(null);
+
+  useEffect(() => {
+    const onToast = (e) => {
+      const detail = e?.detail;
+      if (!detail?.message) return;
+      clearTimeout(toastTimerRef.current);
+      setGlobalToast({ message: detail.message, type: detail.type || "success" });
+      toastTimerRef.current = setTimeout(() => setGlobalToast(null), 2800);
+    };
+    window.addEventListener(VELORA_TOAST_EVENT, onToast);
+    return () => {
+      window.removeEventListener(VELORA_TOAST_EVENT, onToast);
+      clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   // Lock page scroll while the chat is open
   useEffect(() => {
@@ -166,6 +184,17 @@ const AppLayout = () => {
       {!hideBottomNav && (
         <div ref={navWrapRef} style={{ display: "contents" }}>
           <BottomNavigation />
+        </div>
+      )}
+
+      {globalToast && (
+        <div
+          className={`velora-global-toast ${globalToast.type === "error" ? "is-error" : ""}`}
+          role="status"
+          aria-live="polite"
+        >
+          {globalToast.type === "error" ? <FiAlertCircle size={17} /> : <FiCheckCircle size={17} />}
+          <span>{globalToast.message}</span>
         </div>
       )}
     </div>

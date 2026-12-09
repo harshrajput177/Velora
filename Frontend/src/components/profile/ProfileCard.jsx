@@ -1,23 +1,37 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
-import { FiCheckCircle, FiMapPin, FiStar, FiHeart, FiZap } from "react-icons/fi";
+import {
+  FiCheckCircle,
+  FiMapPin,
+  FiStar,
+  FiHeart,
+  FiArrowUpRight,
+  FiCamera,
+  FiAward
+} from "react-icons/fi";
 import VoiceIntroPlayer from "../audio/VoiceIntroPlayer";
+import { useAuth } from "../../context/AuthContext";
 import "./ProfileCard.css";
+
+const FALLBACK_PHOTO =
+  "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600";
 
 const ProfileCard = ({
   profile,
   onLike,
-  onOpenDateModal,
-  onOpenBookModal,
   variant = "default", // "default" | "compact" | "feed"
-  className = "",
+  className = ""
 }) => {
   const navigate = useNavigate();
-  const isFemale = profile.gender === "FEMALE";
+  const { user } = useAuth();
+  const myId = user?.id || user?._id ? String(user.id || user._id) : "";
+  const companionUserId = profile.userId || profile.user?._id || profile.user || "";
+  const isOwnProfile = Boolean(myId && companionUserId && String(companionUserId) === myId);
   const companionId = profile.userId || profile.id;
+  const photoCount = Array.isArray(profile.photos) ? profile.photos.length : 1;
+  const primaryPhoto = profile.photos?.[0] || FALLBACK_PHOTO;
 
   const handleCardClick = (e) => {
-    // Avoid triggering card click if clicking an action button
     if (e.target.closest("button")) return;
     navigate(`/companion/${companionId}`);
   };
@@ -33,61 +47,67 @@ const ProfileCard = ({
       >
         <div className="compact-media">
           <img
-            src={profile.photos?.[0] || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600"}
+            src={primaryPhoto}
             alt={profile.firstName}
             className="compact-img"
             loading="lazy"
           />
 
-          {/* Top Badges */}
+          {/* Minimal Top Badges (No Active/Live clutter) */}
           <div className="compact-badges-top">
-            {profile.availableNow && (
-              <span className="compact-pill-live">
-                <span className="pulse-dot-mini" /> 20m
+            {profile.isPremium && (
+              <span className="badge-pro badge-pro-compact">
+                <FiAward size={10} /> PRO
               </span>
             )}
-            <span className="compact-pill-gender">
-              {isFemale ? "💖 GF" : "👔 BF"}
-            </span>
+            {photoCount > 1 && (
+              <span className="compact-pill-photos">
+                <FiCamera size={10} /> {photoCount}
+              </span>
+            )}
           </div>
 
-          {/* Like Heart Button */}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onLike && onLike(companionId);
-            }}
-            className={`compact-like-btn ${profile.hasLiked ? "is-liked" : ""}`}
-            title="Send a Like"
-            aria-label="Like"
-          >
-            <FiHeart size={14} />
-          </button>
+          {/* Frosted Like Button */}
+          {!isOwnProfile && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onLike && onLike(companionId);
+              }}
+              className={`compact-like-btn ${profile.hasLiked ? "is-liked" : ""}`}
+              title="Like Profile"
+              aria-label="Like"
+            >
+              <FiHeart size={14} fill={profile.hasLiked ? "currentColor" : "none"} />
+            </button>
+          )}
 
           {/* Bottom Gradient Overlay */}
           <div className="compact-overlay">
             <div className="compact-name-row">
               <h5 className="compact-name">
                 {profile.firstName}, {profile.age}
+                <FiCheckCircle size={12} className="inline-verified-icon" />
               </h5>
               {profile.rating && (
                 <span className="compact-rating">
-                  <FiStar size={11} className="compact-star-icon" /> {profile.rating}
+                  <FiStar size={10} className="compact-star-icon" /> {profile.rating}
                 </span>
               )}
             </div>
 
             <p className="compact-location">
               <FiMapPin size={10} />
-              <span>{profile.area ? profile.area.split('/')[0].trim() : profile.city}</span>
+              <span>{profile.area ? profile.area.split("/")[0].trim() : profile.city}</span>
               {profile.distanceKm ? ` • ${profile.distanceKm}km` : ""}
             </p>
 
-            {/* Quick Voice Note Pill */}
-            <div className="mt-1">
-              <VoiceIntroPlayer companion={profile} variant="compact" />
-            </div>
+            {profile.voiceIntroUrl && (
+              <div className="mt-1">
+                <VoiceIntroPlayer companion={profile} variant="compact" />
+              </div>
+            )}
           </div>
         </div>
 
@@ -102,11 +122,11 @@ const ProfileCard = ({
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              onOpenBookModal && onOpenBookModal(profile);
+              navigate(`/companion/${companionId}`);
             }}
             className="compact-book-btn"
           >
-            <FiZap size={12} /> Rent
+            View <FiArrowUpRight size={12} />
           </button>
         </div>
       </div>
@@ -114,120 +134,127 @@ const ProfileCard = ({
   }
 
   /* =====================================================
-     STANDARD / FEED CARD VARIANT
+     STANDARD / EDITORIAL CARD VARIANT
      ===================================================== */
+  const tags = (profile.interests?.length ? profile.interests : profile.companionActivities) || [];
+
   return (
-    <div
-      className={`profile-card position-relative ${className}`}
+    <article
+      className={`profile-card ${className}`}
       onClick={handleCardClick}
-      style={{ cursor: "pointer" }}
     >
-      {/* Photo header */}
+      {/* Portrait Media */}
       <div className="profile-card-media">
         <img
-          src={profile.photos?.[0] || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600"}
+          src={primaryPhoto}
           alt={profile.firstName}
           className="profile-card-img"
           loading="lazy"
         />
 
-        {/* Top Badges */}
-        <div className="profile-card-badge-left d-flex flex-column gap-1">
-          {profile.availableNow && (
-            <div className="badge-pill badge-available">
-              <span className="pulse-dot" />
-              Available Now
-            </div>
+        {/* Minimal Top Left: Only PRO or Photo count */}
+        <div className="profile-card-badge-left">
+          {profile.isPremium && (
+            <span className="badge-pill badge-pro">
+              <FiAward size={12} /> PRO
+            </span>
           )}
-          <span className="badge rounded-pill bg-dark bg-opacity-75 text-white" style={{ fontSize: "0.68rem" }}>
-            {isFemale ? "💖 Rent GF" : "👔 Rent BF"}
-          </span>
+          {photoCount > 1 && (
+            <span className="badge-pill badge-photos">
+              <FiCamera size={11} /> {photoCount}
+            </span>
+          )}
         </div>
 
-        <div className="profile-card-badge-right">
-          <div className="badge-pill badge-verified">
-            <FiCheckCircle size={13} /> 18+ Verified
-          </div>
-        </div>
+        {/* Top Right: Floating Frosted Like Button */}
+        {!isOwnProfile && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onLike && onLike(companionId);
+            }}
+            className={`card-float-like ${profile.hasLiked ? "is-liked" : ""}`}
+            title={profile.hasLiked ? "Liked" : "Like profile"}
+            aria-label="Like profile"
+          >
+            <FiHeart size={16} fill={profile.hasLiked ? "currentColor" : "none"} />
+          </button>
+        )}
 
+        {/* Smooth Bottom Scrim Overlay */}
         <div className="profile-card-overlay">
           <div className="profile-card-name-row">
-            <h4 className="profile-card-name">{profile.firstName}, {profile.age}</h4>
+            <h4 className="profile-card-name">
+              <span>{profile.firstName}, {profile.age}</span>
+              <FiCheckCircle
+                size={15}
+                className="inline-verified-icon"
+                title="18+ Verified"
+              />
+            </h4>
             {profile.rating && (
               <span className="profile-card-rating">
-                <FiStar size={13} className="star-icon" /> {profile.rating}
+                <FiStar size={12} className="star-icon" /> {profile.rating}
               </span>
             )}
           </div>
+
           <p className="profile-card-location">
             <FiMapPin size={12} />
-            {profile.area || profile.city}
-            {profile.distanceKm ? ` • ${profile.distanceKm} km away` : ""}
-          </p>
-
-          <div className="mt-2">
-            <VoiceIntroPlayer companion={profile} variant="compact" />
-          </div>
-        </div>
-      </div>
-
-      {/* Body */}
-      <div className="profile-card-body">
-        <div>
-          <p className="profile-card-bio">
-            {profile.bio || "Friendly, polite and engaging conversationalist. Passionate about great food and wonderful social dates in NCR."}
-          </p>
-
-          <div className="profile-card-tags">
-            {profile.interests?.slice(0, 3).map((item, i) => (
-              <span key={i} className="tag-chip">{item}</span>
-            )) || profile.companionActivities?.slice(0, 3).map((act, i) => (
-              <span key={i} className="tag-chip">{act}</span>
-            ))}
-          </div>
-        </div>
-
-        <div className="profile-card-footer">
-          <div className="profile-card-rate-row">
-            <div className="rate-price-group">
-              <span className="rate-amount">₹{profile.hourlyRate || 599}</span>
-              <span className="rate-unit">/ hr</span>
-            </div>
-            <span className="rate-trust-badge">
-              <FiCheckCircle size={11} className="text-success" /> Pay at meetup
+            <span>
+              {profile.area || profile.city}
+              {profile.distanceKm ? ` • ${profile.distanceKm} km` : ""}
             </span>
-          </div>
+          </p>
 
-          <div className="profile-card-actions">
-            <div className="profile-card-actions-unified">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onLike && onLike(companionId);
-                }}
-                className={`btn-card-like ${profile.hasLiked ? "is-liked" : ""}`}
-                title={profile.hasLiked ? "Liked" : "Like profile"}
-                aria-label="Like"
-              >
-                <FiHeart size={16} />
-              </button>
-
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpenBookModal && onOpenBookModal(profile);
-                }}
-                className="btn-card-book"
-              >
-                <FiZap size={14} /> Book Now
-              </button>
+          {profile.voiceIntroUrl && (
+            <div className="mt-2">
+              <VoiceIntroPlayer companion={profile} variant="compact" />
             </div>
-          </div>
+          )}
         </div>
       </div>
-    </div>
+
+      {/* Clean Card Body */}
+      <div className="profile-card-body">
+        <div className="profile-card-content">
+          <p className="profile-card-bio">
+            {profile.bio ||
+              "Friendly, polite and engaging conversationalist. Passionate about great food and wonderful social dates."}
+          </p>
+
+          {tags.length > 0 && (
+            <div className="profile-card-tags">
+              {tags.slice(0, 3).map((item, i) => (
+                <span key={i} className="tag-chip">
+                  {item}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Clean Price + Action Footer */}
+        <div className="profile-card-footer">
+          <div className="rate-price-group">
+            <span className="rate-amount">₹{profile.hourlyRate || 599}</span>
+            <span className="rate-unit">/ hr</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate(`/companion/${companionId}`);
+            }}
+            className="btn-card-view"
+          >
+            View Profile <FiArrowUpRight size={15} />
+          </button>
+        </div>
+      </div>
+    </article>
   );
 };
 

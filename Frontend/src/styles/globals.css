@@ -15,6 +15,15 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+button, a {
+  -webkit-tap-highlight-color: transparent;
 }
 
 a {
@@ -168,4 +177,69 @@ a {
     opacity: 0;
     transform: translateY(-160px) scale(1.6);
   }
+}
+
+/* Global Smooth Pill Toast */
+.velora-global-toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2000;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: rgba(20, 14, 28, 0.94);
+  backdrop-filter: blur(12px);
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 600;
+  box-shadow: 0 12px 34px rgba(15, 10, 22, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  max-width: calc(100vw - 32px);
+  animation: veloraToastIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.velora-global-toast.is-error {
+  background: rgba(190, 18, 60, 0.96);
+}
+
+@media (max-width: 991px) {
+  .velora-global-toast {
+    bottom: 84px;
+  }
+}
+
+@keyframes veloraToastIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+/* Modern Shimmer Skeleton Loaders */
+.velora-skel {
+  background: linear-gradient(90deg, #f1edf4 25%, #f9f6fb 50%, #f1edf4 75%);
+  background-size: 200% 100%;
+  animation: veloraShimmer 1.35s infinite ease-in-out;
+  border-radius: 12px;
+}
+
+.velora-skel-card {
+  background: #ffffff;
+  border-radius: 20px;
+  border: 1px solid #EFE6EC;
+  overflow: hidden;
+  padding: 0;
+}
+
+@keyframes veloraShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }

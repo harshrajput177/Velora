@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { FiCalendar, FiMapPin, FiClock, FiX, FiCheck } from "react-icons/fi";
 import confetti from "canvas-confetti";
 import { createDateRequestApi, openConversationApi } from "../../services/apiService";
+import { useAuth } from "../../context/AuthContext";
 import "./DateRequestModal.css";
 
 const activities = [
@@ -14,6 +15,10 @@ const activities = [
 ];
 
 const DateRequestModal = ({ show, onHide, partner, onSuccess }) => {
+  const { user } = useAuth();
+  const myId = user?.id || user?._id ? String(user.id || user._id) : "";
+  const partnerUserId = partner?.userId || partner?.user?._id || partner?.user || "";
+  const isOwnProfile = Boolean(myId && partnerUserId && String(partnerUserId) === myId);
   const [activity, setActivity] = useState("coffee");
   const [date, setDate] = useState(() => {
     const tomorrow = new Date();
@@ -31,6 +36,10 @@ const DateRequestModal = ({ show, onHide, partner, onSuccess }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isOwnProfile) {
+      alert("You cannot send a date request to your own profile.");
+      return;
+    }
     setLoading(true);
 
     try {

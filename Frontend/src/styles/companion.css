@@ -1084,7 +1084,7 @@
   border-color: var(--text-main);
 }
 
-.btn-rent-now {
+.btn-book-now {
   width: 100%;
   padding: 10px 16px;
   border-radius: 999px;
@@ -1102,7 +1102,7 @@
   transition: all 0.2s ease;
 }
 
-.btn-rent-now:hover {
+.btn-book-now:hover {
   background: var(--accent-burgundy-hover);
   transform: translateY(-1px);
   box-shadow: 0 6px 18px rgba(120, 61, 75, 0.35);

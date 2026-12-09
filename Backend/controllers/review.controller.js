@@ -36,6 +36,9 @@ const createReview = asyncHandler(async (req, res) => {
   } else if (companionId) {
     const companion = await resolveCompanion(companionId);
     if (!companion) throw ApiError.notFound("Companion not found.");
+    if (companion.user && companion.user.toString() === req.user._id.toString()) {
+      throw ApiError.badRequest("You cannot review your own profile.");
+    }
     targetCompanionId = companion._id;
   } else {
     throw ApiError.badRequest("bookingId or companionId is required.");
