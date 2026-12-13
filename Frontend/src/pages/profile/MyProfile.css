@@ -911,3 +911,181 @@
 @media (prefers-reduced-motion: reduce) {
   .vp-root * { animation: none !important; transition: none !important; }
 }
+
+/* =========================================================
+   VELORA 2.0 — tokens + phone account hub
+   ========================================================= */
+.vp-root {
+  --ink: var(--v-ink);
+  --muted: var(--v-muted);
+  --line: var(--v-line);
+  --bg: var(--v-paper);
+  --card: var(--v-surface);
+  --rose: var(--v-rose);
+  --rose-dark: var(--v-rose-d);
+  --rose-soft: var(--v-blush);
+  --green: var(--v-mint);
+  font-family: var(--v-font-ui);
+}
+
+.vp-hub {
+  margin-bottom: 16px;
+}
+
+.vp-hub-pass {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  border: 0;
+  border-radius: var(--v-r-lg);
+  background: var(--v-plum);
+  color: #fff;
+  text-align: left;
+}
+
+.vp-hub-pass-ic {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--v-marigold);
+  color: var(--v-plum);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.vp-hub-pass-ic svg { fill: currentColor; }
+
+.vp-hub-pass-txt {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.vp-hub-pass-txt strong {
+  font-family: var(--v-font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.vp-hub-pass-txt small {
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.8rem;
+}
+
+.vp-hub-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+  background: var(--v-surface);
+  border: 1px solid var(--v-line);
+  border-radius: var(--v-r-lg);
+  overflow: hidden;
+}
+
+.vp-hub-list li + li .vp-hub-row {
+  border-top: 1px solid var(--v-line);
+}
+
+.vp-hub-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 16px;
+  color: var(--v-ink);
+  font-weight: 600;
+  font-size: 0.95rem;
+  text-decoration: none;
+  transition: background 0.15s ease;
+}
+
+.vp-hub-row:active { background: var(--v-tint); }
+
+.vp-hub-ic {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--v-tint);
+  color: var(--v-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.vp-hub-label { flex: 1; }
+.vp-hub-chev { color: var(--v-faint); }
+
+.vp-hub-logout {
+  width: 100%;
+  margin-top: 12px;
+  padding: 13px;
+  border: 1px solid var(--v-line);
+  border-radius: var(--v-r-lg);
+  background: var(--v-surface);
+  color: var(--v-rose-d);
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+@media (max-width: 991.98px) {
+  .vp-root { padding-bottom: 120px; }
+}
+
+/* the membership tile moves into the account hub on phones */
+@media (max-width: 991.98px) {
+  .vp-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .vp-stats .vp-wallet {
+    display: none;
+  }
+}
+
+/* Phone order: header → VIP pass → About/Photos/Reviews → account menu → ID verification */
+@media (max-width: 991.98px) {
+  .vp-root {
+    display: flex;
+    flex-direction: column;
+  }
+  .vp-root > .vp-kyc-card {
+    order: 1;
+    margin-top: 16px;
+  }
+  .vp-hub-menu {
+    margin-top: 8px;
+  }
+}
+
+.vp-photo video { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* Connects stat + hub badge */
+.vp-stat-link { color: inherit; text-decoration: none; transition: background 0.15s ease; }
+.vp-stat-link:hover { background: var(--v-tint, #f4eef6); }
+.vp-stat-link strong { position: relative; display: inline-flex; align-items: flex-start; gap: 3px; }
+.vp-stat-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--v-rose, #e5245e); margin-top: 2px; }
+.vp-hub-badge {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--v-rose, #e5245e);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 6px;
+}
+
+.vp-empty-posts { margin: 4px 0 14px; padding: 18px; border: 1px dashed var(--v-line-strong, #ddd1e2); border-radius: 16px; text-align: center; color: var(--v-muted, #7a6b84); font-size: .9rem; }

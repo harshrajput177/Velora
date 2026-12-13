@@ -15,41 +15,13 @@ import {
   FiMapPin
 } from "react-icons/fi";
 
-const INITIAL_REQUESTS = [
-  {
-    id: "REQ-401",
-    clientName: "Rohan V.",
-    clientAge: 28,
-    clientArea: "Golf Course Road, Gurgaon",
-    activity: "Romantic Fine Dining",
-    date: "2026-10-25",
-    time: "20:00",
-    duration: 3,
-    venue: "Olive Bar & Kitchen, Mehrauli",
-    payout: 2097,
-    status: "PENDING"
-  },
-  {
-    id: "REQ-402",
-    clientName: "Sameer K.",
-    clientAge: 26,
-    clientArea: "Vasant Vihar, Delhi",
-    activity: "Artisan Coffee & Deep Talks",
-    date: "2026-10-26",
-    time: "17:00",
-    duration: 2,
-    venue: "Blue Tokai Coffee Roasters, Khan Market",
-    payout: 1398,
-    status: "PENDING"
-  }
-];
-
 const CompanionDashboard = () => {
   const [availableNow, setAvailableNow] = useState(true);
   const [hourlyRate, setHourlyRate] = useState(699);
   const [isEditingRate, setIsEditingRate] = useState(false);
-  const [requests, setRequests] = useState(INITIAL_REQUESTS);
-  const [totalEarnings, setTotalEarnings] = useState(48500);
+  // real requests and earnings only; nothing made up while the account is new
+  const [requests, setRequests] = useState([]);
+  const [totalEarnings, setTotalEarnings] = useState(0);
 
   const handleAction = (id, action) => {
     setRequests(prev =>
@@ -199,6 +171,13 @@ const CompanionDashboard = () => {
         </div>
 
         <div className="row g-3">
+          {requests.length === 0 && (
+            <div className="col-12">
+              <p className="text-muted small mb-0 p-3 rounded-4 border bg-light text-center">
+                No booking requests yet. New requests will show up here.
+              </p>
+            </div>
+          )}
           {requests.map(req => (
             <div key={req.id} className="col-12">
               <div className="p-3 rounded-4 border bg-light d-flex flex-column flex-md-row justify-content-between gap-3">

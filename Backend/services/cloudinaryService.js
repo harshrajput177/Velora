@@ -6,6 +6,8 @@ const ALLOWED_FOLDERS = new Set([
   "moments",
   "kyc",
   "companions",
+  "stories",
+  "posts",
   "general"
 ]);
 
@@ -37,6 +39,7 @@ const uploadBuffer = (buffer, folder = "general", options = {}) =>
         resolve({
           url: result.secure_url,
           publicId: result.public_id,
+          resourceType: result.resource_type,
           width: result.width,
           height: result.height,
           format: result.format,

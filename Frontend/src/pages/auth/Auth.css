@@ -1007,3 +1007,259 @@
   .rg-panel, .rg-spinner, .auth-spin { animation: none; }
   .auth-btn-primary, .auth-seam-tab, .btn-demo-pill, .auth-mobile-tab-btn { transition: none; }
 }
+/* =========================================================
+   VELORA 2.0 — log in / sign up
+   Left: a plum "evening" panel that works with or without a photo.
+   ========================================================= */
+.velora-auth-root {
+  --au-rose: var(--v-rose);
+  --au-rose-dark: var(--v-rose-d);
+  --au-ink: var(--v-ink);
+  --au-muted: var(--v-muted);
+  --au-line: var(--v-line-strong);
+  --au-soft: var(--v-tint);
+  --au-focus: 0 0 0 4px var(--v-blush);
+  background: var(--v-paper);
+  font-family: var(--v-font-ui);
+  color: var(--v-ink);
+}
+
+.auth-card-wrapper {
+  border-radius: var(--v-r-xl);
+  box-shadow: 0 0 0 1px var(--v-line), 0 40px 80px -40px rgba(31, 16, 40, 0.35);
+  animation: vRise 0.6s var(--v-ease) both;
+}
+
+.auth-photo-col {
+  background-color: var(--v-plum);
+  background-blend-mode: luminosity;
+}
+
+.auth-photo-col::before {
+  background:
+    linear-gradient(180deg, rgba(42, 18, 54, 0.55) 0%, rgba(42, 18, 54, 0.92) 70%),
+    rgba(229, 36, 94, 0.18);
+}
+
+/* brand mark sits top-left instead of a hanging pendant */
+.auth-crest-badge {
+  top: 30px;
+  left: 30px;
+  transform: none;
+  width: auto;
+  height: auto;
+  flex-direction: row;
+  gap: 10px;
+  padding: 0;
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
+  animation: vRise 0.6s 0.15s var(--v-ease) both;
+}
+
+.auth-crest-heart-wrap {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--v-rose);
+  transform: rotate(-6deg);
+}
+
+.auth-crest-heart-wrap svg {
+  width: 19px;
+  height: 19px;
+}
+
+.auth-crest-title {
+  font-family: var(--v-font-display);
+  font-size: 1.35rem;
+  letter-spacing: -0.01em;
+}
+
+.auth-seam-tab {
+  top: 30px;
+  right: 30px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: none;
+  backdrop-filter: blur(8px);
+}
+
+.auth-seam-tab:hover {
+  background: #fff;
+  color: var(--v-ink);
+  transform: none;
+}
+
+.auth-photo-footer {
+  animation: vRise 0.7s 0.25s var(--v-ease) both;
+}
+
+.rg-photo-title {
+  font-family: var(--v-font-display);
+  font-size: clamp(2rem, 3.2vw, 2.7rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: #fff;
+}
+
+.rg-perks li { color: rgba(255, 255, 255, 0.88); }
+
+.rg-perks li svg {
+  color: #7DE8C3;
+}
+
+.rg-photo-login {
+  border-color: rgba(255, 255, 255, 0.3);
+  border-radius: var(--v-r-full);
+}
+
+.rg-photo-login:hover {
+  background: #fff;
+  color: var(--v-ink);
+}
+
+/* form column */
+.auth-heading {
+  font-family: var(--v-font-display);
+  font-size: 2.2rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: var(--v-ink);
+}
+
+.auth-subheading { color: var(--v-ink-2); }
+
+.rg-label {
+  color: var(--v-ink);
+  font-weight: 700;
+}
+
+.auth-input,
+.auth-select,
+.rg-phone-wrap {
+  border-color: var(--v-line-strong);
+  border-radius: var(--v-r-md);
+  background: var(--v-surface);
+  transition: border-color 0.2s ease, box-shadow 0.25s var(--v-ease);
+}
+
+.auth-input:focus,
+.auth-select:focus,
+.rg-phone-wrap:focus-within {
+  border-color: var(--v-ink);
+  box-shadow: 0 0 0 4px var(--v-blush);
+}
+
+.auth-field-icon,
+.auth-eye-btn { color: var(--v-muted); }
+
+.auth-btn-primary {
+  background: var(--v-rose);
+  border-radius: var(--v-r-full);
+  box-shadow: var(--v-sh-rose);
+  font-weight: 700;
+  transition: background 0.2s ease, transform 0.2s var(--v-ease);
+}
+
+.auth-btn-primary:hover:not(:disabled) {
+  background: var(--v-rose-d);
+  transform: translateY(-1px);
+}
+
+.auth-forgot-link,
+.rg-link,
+.auth-footer-link {
+  color: var(--v-rose);
+}
+
+.rg-step-dot {
+  border-color: var(--v-line-strong);
+}
+
+.rg-step.is-active .rg-step-dot,
+.rg-step.active .rg-step-dot {
+  background: var(--v-ink);
+  border-color: var(--v-ink);
+  color: #fff;
+}
+
+.rg-seg {
+  background: var(--v-tint);
+  border-radius: var(--v-r-full);
+}
+
+.rg-alert {
+  border-radius: var(--v-r-md);
+}
+
+@media (max-width: 860px) {
+  .velora-auth-root { background: var(--v-paper); }
+  .auth-card-wrapper { background: var(--v-paper); animation: none; }
+
+  .auth-photo-col {
+    height: 132px;
+    border-radius: 0 0 28px 28px;
+  }
+
+  .auth-photo-col::before {
+    background:
+      linear-gradient(180deg, rgba(42, 18, 54, 0.7) 0%, rgba(42, 18, 54, 0.9) 100%),
+      rgba(229, 36, 94, 0.2);
+  }
+
+  .auth-crest-badge {
+    top: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: auto;
+    height: auto;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+
+  .auth-crest-heart-wrap { width: 34px; height: 34px; }
+  .auth-crest-title { font-size: 1.25rem; }
+
+  .auth-form-col {
+    background: var(--v-paper);
+    margin-top: -24px;
+    border-radius: 26px 26px 0 0;
+    box-shadow: none;
+  }
+
+  .auth-mobile-tabs {
+    background: var(--v-tint);
+    border: 0;
+  }
+
+  .auth-mobile-tab-btn.active {
+    background: var(--v-ink);
+    color: #fff;
+    box-shadow: none;
+  }
+
+  .auth-heading { font-size: 2rem; }
+}
+
+.rg-step.is-current .rg-step-dot {
+  background: var(--v-ink);
+  border-color: var(--v-ink);
+  color: #fff;
+}
+
+.rg-step.is-done .rg-step-dot {
+  background: var(--v-mint);
+  border-color: var(--v-mint);
+  color: #fff;
+}
+
+.rg-seg-btn.is-active {
+  background: var(--v-surface);
+  color: var(--v-ink);
+  box-shadow: var(--v-sh-1);
+}

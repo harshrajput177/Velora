@@ -4,6 +4,7 @@ import { FiCalendar, FiMapPin, FiClock, FiCheck, FiX, FiRefreshCw } from "react-
 import { fetchMyDatesApi, respondDateRequestApi } from "../../services/apiService";
 import { useSocket } from "../../context/SocketContext";
 import "./Dates.css";
+import { PLACEHOLDER_AVATAR } from "../../utils/avatar";
 
 const Dates = () => {
   const { socket } = useSocket() || {};
@@ -83,7 +84,7 @@ const Dates = () => {
                     </div>
                     <div className="d-flex align-items-center gap-3 mb-2">
                       <img
-                        src={partner.photos?.[0] || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100"}
+                        src={partner.photos?.[0] || PLACEHOLDER_AVATAR}
                         alt="Partner"
                         className="rounded-circle"
                         style={{ width: 48, height: 48, objectFit: "cover" }}

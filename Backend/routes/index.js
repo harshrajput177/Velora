@@ -25,6 +25,8 @@ router.use("/dates", requireDb, require("./dateRequest.routes"));
 router.use("/matches", requireDb, require("./match.routes"));
 router.use("/admin", requireDb, require("./admin.routes"));
 router.use("/stories", requireDb, require("./story.routes"));
+router.use("/social", requireDb, require("./social.routes"));
+router.use("/connections", requireDb, require("./connection.routes"));
 router.use("/upload", require("./upload.routes"));
 
 const { getNearbyPlaces, findCommonPlaces, validateCoordinates } = require("../services/locationService");

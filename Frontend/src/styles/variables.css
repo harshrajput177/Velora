@@ -1,51 +1,93 @@
 :root {
-  /* VELORA Luxury Palette (Aligned with Modern Rose & Ink Aesthetics) */
-  --bg-primary: #FAF8FA; /* Pure crisp soft paper */
-  --bg-surface: #FFFFFF;
-  --bg-subtle: #F5EEF2;
-  --bg-surface-elevated: #FFFFFF;
-  --bg-dark: #140817; /* Deep Plum Ink */
-  
-  --text-main: #231628; /* Charcoal Ink */
-  --text-muted: #6B5B72;
-  --text-subtle: #9E8E9F;
-  --text-inverse: #FAF8FA;
-  
-  --accent-rose: #E11D48; /* Signature Rose */
-  --accent-rose-hover: #BE123C;
-  --accent-rose-light: #FFF1F4;
-  
-  --accent-burgundy: #E11D48; /* Updated to Signature Rose */
-  --accent-burgundy-hover: #BE123C;
-  --accent-burgundy-light: #FFF1F4;
-  
-  --accent-champagne: #F5D0D9;
-  --accent-champagne-light: #FFF1F4;
-  --accent-champagne-dark: #BE123C;
+  /* =========================================================
+     VELORA 2.0 DESIGN TOKENS
+     Evening-out palette: plum ink, signature rose, marigold,
+     mint for trust. One source of truth for every page.
+     ========================================================= */
+  --v-ink: #1F1028;
+  --v-ink-2: #4A3A55;
+  --v-muted: #7A6B84;
+  --v-faint: #A79BAE;
+  --v-paper: #FAF7FB;
+  --v-surface: #FFFFFF;
+  --v-tint: #F4EEF6;
+  --v-line: #ECE4EF;
+  --v-line-strong: #DDD1E2;
 
-  --accent-primary: #E11D48;
-  --accent-primary-hover: #BE123C;
-  --accent-primary-light: #FFF1F4;
-  
-  --accent-luxury: #E11D48;
-  --accent-luxury-light: #FFF1F4;
+  --v-rose: #E5245E;
+  --v-rose-d: #C2164A;
+  --v-blush: #FFEFF3;
+  --v-blush-2: #FFD9E3;
+  --v-marigold: #F4A21B;
+  --v-marigold-soft: #FFF4DE;
+  --v-mint: #0F9D74;
+  --v-mint-soft: #E5F6EF;
+  --v-plum: #2A1236;
+  --v-plum-2: #3B1C4A;
 
-  --accent-gold: #D97706;
-  --accent-gold-light: #FEF3C7;
-  
-  --border-light: #EFE6EC;
-  --border-subtle: #EFE6EC;
-  --border-focus: #E11D48;
-  
-  --radius-sm: 8px;
-  --radius-md: 14px;
-  --radius-lg: 20px;
-  --radius-full: 9999px;
-  
-  --shadow-subtle: 0 2px 8px rgba(20, 8, 23, 0.04);
-  --shadow-card: 0 10px 30px rgba(20, 8, 23, 0.06);
-  --shadow-hover: 0 16px 36px rgba(225, 29, 72, 0.12);
-  
-  --font-serif: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --v-r-xl: 28px;
+  --v-r-lg: 20px;
+  --v-r-md: 14px;
+  --v-r-sm: 10px;
+  --v-r-full: 999px;
+
+  --v-sh-1: 0 1px 2px rgba(31, 16, 40, 0.05), 0 4px 14px rgba(31, 16, 40, 0.05);
+  --v-sh-2: 0 2px 6px rgba(31, 16, 40, 0.06), 0 18px 40px -14px rgba(31, 16, 40, 0.22);
+  --v-sh-rose: 0 10px 24px -8px rgba(229, 36, 94, 0.55);
+
+  --v-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --v-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --v-font-display: 'Bricolage Grotesque', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --v-font-ui: 'Plus Jakarta Sans', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /* ---------- Legacy names, mapped onto the new palette ---------- */
+  --bg-primary: var(--v-paper);
+  --bg-surface: var(--v-surface);
+  --bg-subtle: var(--v-tint);
+  --bg-surface-elevated: var(--v-surface);
+  --bg-dark: var(--v-plum);
+
+  --text-main: var(--v-ink);
+  --text-muted: var(--v-muted);
+  --text-subtle: var(--v-faint);
+  --text-inverse: var(--v-paper);
+
+  --accent-rose: var(--v-rose);
+  --accent-rose-hover: var(--v-rose-d);
+  --accent-rose-light: var(--v-blush);
+
+  --accent-burgundy: var(--v-rose);
+  --accent-burgundy-hover: var(--v-rose-d);
+  --accent-burgundy-light: var(--v-blush);
+
+  --accent-champagne: var(--v-blush-2);
+  --accent-champagne-light: var(--v-blush);
+  --accent-champagne-dark: var(--v-rose-d);
+
+  --accent-primary: var(--v-rose);
+  --accent-primary-hover: var(--v-rose-d);
+  --accent-primary-light: var(--v-blush);
+
+  --accent-luxury: var(--v-rose);
+  --accent-luxury-light: var(--v-blush);
+
+  --accent-gold: var(--v-marigold);
+  --accent-gold-light: var(--v-marigold-soft);
+
+  --border-light: var(--v-line);
+  --border-subtle: var(--v-line);
+  --border-focus: var(--v-rose);
+
+  --radius-sm: var(--v-r-sm);
+  --radius-md: var(--v-r-md);
+  --radius-lg: var(--v-r-lg);
+  --radius-full: var(--v-r-full);
+
+  --shadow-subtle: var(--v-sh-1);
+  --shadow-card: var(--v-sh-1);
+  --shadow-hover: var(--v-sh-2);
+
+  --font-serif: var(--v-font-display);
+  --font-sans: var(--v-font-ui);
 }

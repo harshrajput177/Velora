@@ -20,6 +20,8 @@ import {
   FiCheckCircle
 } from "react-icons/fi";
 import "./RecentPostsFeed.css";
+import Media from "../media/Media";
+import { personalizeInteraction } from "../../utils/photoInteraction";
 
 const timeAgo = (dateStr) => {
   if (!dateStr) return "";
@@ -42,6 +44,7 @@ const MAX_POSTS_DEFAULT = 6;
 const RecentPostsFeed = ({ onOpenBookingModal, maxPosts }) => {
   const MAX_POSTS = maxPosts || MAX_POSTS_DEFAULT;
   const { isAuthenticated, user } = useAuth();
+  const myId = user?.id || user?._id ? String(user.id || user._id) : null;
   const { socket } = useSocket() || {};
   const navigate = useNavigate();
 
@@ -62,16 +65,19 @@ const RecentPostsFeed = ({ onOpenBookingModal, maxPosts }) => {
 
   useEffect(() => {
     if (!socket) return;
-    const handler = ({ companionId, photoUrl, interaction }) => {
-      if (!interaction) return;
+    // the server sends the interaction itself: { companionId, photoUrl, likes, comments, ... }
+    const handler = (data) => {
+      const payload = data?.interaction || data;
+      if (!payload?.photoUrl) return;
+      const key = `${payload.companionId}:${payload.photoUrl}`;
       setInteractionsMap((prev) => ({
         ...prev,
-        [`${companionId}:${photoUrl}`]: interaction
+        [key]: { ...(prev[key] || {}), ...personalizeInteraction(payload, myId) }
       }));
     };
     socket.on("photo:updated", handler);
     return () => socket.off("photo:updated", handler);
-  }, [socket]);
+  }, [socket, myId]);
 
   const photoOf = (m) => m.photoUrl || m.photo || "";
 
@@ -282,7 +288,8 @@ const RecentPostsFeed = ({ onOpenBookingModal, maxPosts }) => {
                 className="rpf-photo-wrap"
                 onClick={() => handleDoubleTap(m, idx)}
               >
-                <img
+                <Media
+                  mode="controls"
                   src={photoOf(m)}
                   alt={m.caption || `Post by ${m.name}`}
                   className="rpf-photo"

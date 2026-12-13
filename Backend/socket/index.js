@@ -3,8 +3,11 @@ const jwt = require("jsonwebtoken");
 const Message = require("../models/Message");
 const Conversation = require("../models/Conversation");
 const Companion = require("../models/Companion");
+const User = require("../models/User");
+const { isPremiumUser } = require("../utils/premium");
 const { ensureCloudinaryUrl } = require("../services/cloudinaryService");
 const logger = require("../utils/logger");
+const { isBlockedBetween } = require("../utils/social");
 
 let ioInstance = null;
 const onlineUsers = new Map(); // userId -> Set<socketId>
@@ -50,8 +53,15 @@ const initSocket = (httpServer, allowedOrigins) => {
       ioInstance.emit("users:online", getOnlineUserIds());
     }
 
-    socket.on("conversation:join", (conversationId) => {
-      if (conversationId) socket.join(`convo:${conversationId}`);
+    // Only people in a chat may listen to it (live messages, "seen", saves)
+    socket.on("conversation:join", async (conversationId) => {
+      try {
+        if (!userId || !conversationId || !/^[a-f\d]{24}$/i.test(String(conversationId))) return;
+        const isMember = await Conversation.exists({ _id: conversationId, participants: userId });
+        if (isMember) socket.join(`convo:${conversationId}`);
+      } catch (err) {
+        logger.error(`Socket conversation:join error: ${err.message}`);
+      }
     });
 
     socket.on("conversation:leave", (conversationId) => {
@@ -85,13 +95,43 @@ const initSocket = (httpServer, allowedOrigins) => {
           return;
         }
 
+        // only participants may post, and never across a block
+        const participantIds = conversation.participants.map(String);
+        if (!participantIds.includes(String(userId))) {
+          if (typeof ack === "function") ack({ success: false, message: "You cannot send messages in this conversation." });
+          return;
+        }
+        const me = await User.findById(userId).select("_id role blockedUsers").lean();
+        const others = [
+          ...participantIds.filter((id) => id !== String(userId)),
+          ...(conversation.companion ? [String(conversation.companion)] : [])
+        ];
+        if (await isBlockedBetween(me, others)) {
+          if (typeof ack === "function") ack({ success: false, message: "You can't message this person." });
+          return;
+        }
+        // same rule as the REST route: reading is free, replying needs Pro
+        if (!(await isPremiumUser(me))) {
+          if (typeof ack === "function") {
+            ack({ success: false, code: "PREMIUM_REQUIRED", message: "Get Pro to reply in chats." });
+          }
+          return;
+        }
+
         const folder = isEphemeral || mediaType === "moment" ? "moments" : "messages";
         const resolvedMediaUrl = mediaUrl ? await ensureCloudinaryUrl(mediaUrl, folder) : "";
+        if (typeof text === "string" && text.trim().length > 2000) {
+          if (typeof ack === "function") ack({ success: false, message: "Message cannot exceed 2000 characters." });
+          return;
+        }
         const cleanText =
           String(text || "").trim() ||
           (resolvedMediaUrl ? (isEphemeral ? "⚡ Sent a Quick Snap" : "📷 Shared a photo") : "");
 
-        if (!cleanText && !resolvedMediaUrl) return;
+        if (!cleanText && !resolvedMediaUrl) {
+          if (typeof ack === "function") ack({ success: false, message: "Message is empty." });
+          return;
+        }
 
         const message = await Message.create({
           conversation: conversationId,
@@ -110,7 +150,7 @@ const initSocket = (httpServer, allowedOrigins) => {
         };
         await conversation.save();
 
-        await message.populate("sender", "email role firstName lastName photos");
+        await message.populate("sender", "role firstName lastName photos");
 
         const payload = message.toObject();
         ioInstance.to(`convo:${conversationId}`).emit("chat:receive", payload);

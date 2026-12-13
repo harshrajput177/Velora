@@ -10,11 +10,44 @@ import {
   FiAward
 } from "react-icons/fi";
 import VoiceIntroPlayer from "../audio/VoiceIntroPlayer";
+import { firstPhoto } from "../../utils/media";
 import { useAuth } from "../../context/AuthContext";
 import "./ProfileCard.css";
+import ConnectButton from "../connect/ConnectButton";
+import { useConnection } from "../../utils/connections";
+import { PLACEHOLDER_AVATAR, initialsAvatar } from "../../utils/avatar";
 
 const FALLBACK_PHOTO =
-  "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600";
+  PLACEHOLDER_AVATAR;
+
+/**
+ * Card action: Connect (rose) for people who can take requests; for your own
+ * card or a profile without an account it opens the profile instead.
+ */
+const CardAction = ({ targetId, name, size, isOwn, onView }) => {
+  const conn = useConnection(isOwn ? null : targetId);
+  const canConnect = !isOwn && !conn.loading && !conn.error && conn.connectable && conn.status !== "self";
+  if (canConnect) {
+    return (
+      <span className="pc-connect" onClick={(e) => e.stopPropagation()}>
+        <ConnectButton targetId={targetId} name={name} size={size} />
+      </span>
+    );
+  }
+  if (!isOwn && conn.loading) return <span className={`pc-connect-skel pc-connect-skel-${size}`} aria-hidden="true" />;
+  return (
+    <button
+      type="button"
+      className={`cnx-btn cnx-${size} cnx-primary`}
+      onClick={(e) => {
+        e.stopPropagation();
+        onView();
+      }}
+    >
+      View <FiArrowUpRight size={size === "sm" ? 13 : 15} />
+    </button>
+  );
+};
 
 const ProfileCard = ({
   profile,
@@ -28,8 +61,9 @@ const ProfileCard = ({
   const companionUserId = profile.userId || profile.user?._id || profile.user || "";
   const isOwnProfile = Boolean(myId && companionUserId && String(companionUserId) === myId);
   const companionId = profile.userId || profile.id;
+  const connectTargetId = String(companionUserId || profile._id || profile.id || "");
   const photoCount = Array.isArray(profile.photos) ? profile.photos.length : 1;
-  const primaryPhoto = profile.photos?.[0] || FALLBACK_PHOTO;
+  const primaryPhoto = firstPhoto(profile.photos, initialsAvatar(profile.firstName) || FALLBACK_PHOTO);
 
   const handleCardClick = (e) => {
     if (e.target.closest("button")) return;
@@ -114,20 +148,21 @@ const ProfileCard = ({
         {/* Compact Footer */}
         <div className="compact-footer">
           <div className="compact-rate-wrap">
-            <span className="compact-rate-val">₹{profile.hourlyRate || 599}</span>
-            <span className="compact-rate-unit">/hr</span>
+            {Number(profile.hourlyRate) > 0 && (
+              <>
+                <span className="compact-rate-val">₹{Number(profile.hourlyRate).toLocaleString("en-IN")}</span>
+                <span className="compact-rate-unit">/hr</span>
+              </>
+            )}
           </div>
 
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              navigate(`/companion/${companionId}`);
-            }}
-            className="compact-book-btn"
-          >
-            View <FiArrowUpRight size={12} />
-          </button>
+          <CardAction
+            targetId={connectTargetId}
+            name={profile.firstName}
+            size="sm"
+            isOwn={isOwnProfile}
+            onView={() => navigate(`/companion/${companionId}`)}
+          />
         </div>
       </div>
     );
@@ -219,10 +254,7 @@ const ProfileCard = ({
       {/* Clean Card Body */}
       <div className="profile-card-body">
         <div className="profile-card-content">
-          <p className="profile-card-bio">
-            {profile.bio ||
-              "Friendly, polite and engaging conversationalist. Passionate about great food and wonderful social dates."}
-          </p>
+          {profile.bio && <p className="profile-card-bio">{profile.bio}</p>}
 
           {tags.length > 0 && (
             <div className="profile-card-tags">
@@ -238,20 +270,21 @@ const ProfileCard = ({
         {/* Clean Price + Action Footer */}
         <div className="profile-card-footer">
           <div className="rate-price-group">
-            <span className="rate-amount">₹{profile.hourlyRate || 599}</span>
-            <span className="rate-unit">/ hr</span>
+            {Number(profile.hourlyRate) > 0 && (
+              <>
+                <span className="rate-amount">₹{Number(profile.hourlyRate).toLocaleString("en-IN")}</span>
+                <span className="rate-unit">/ hr</span>
+              </>
+            )}
           </div>
 
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              navigate(`/companion/${companionId}`);
-            }}
-            className="btn-card-view"
-          >
-            View Profile <FiArrowUpRight size={15} />
-          </button>
+          <CardAction
+            targetId={connectTargetId}
+            name={profile.firstName}
+            size="md"
+            isOwn={isOwnProfile}
+            onView={() => navigate(`/companion/${companionId}`)}
+          />
         </div>
       </div>
     </article>

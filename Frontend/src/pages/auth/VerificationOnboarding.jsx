@@ -13,10 +13,10 @@ const VerificationOnboarding = () => {
   });
   const [formData, setFormData] = useState({
     documentType: "government_id",
-    idNumber: "XXXX-XXXX-4819",
-    age: "24",
-    selfieUrl: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=500",
-    documentUrl: "https://images.unsplash.com/photo-1584433144859-1fc3ab64a957?w=500"
+    idNumber: "",
+    age: "",
+    selfieUrl: "",
+    documentUrl: ""
   });
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState("");

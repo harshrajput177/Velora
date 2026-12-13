@@ -1,4 +1,7 @@
 import "./CompanionProfile.css";
+import Media from "../../components/media/Media";
+import ProfileActionsMenu from "../../components/social/ProfileActionsMenu";
+import { firstPhoto } from "../../utils/media";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import {
@@ -10,7 +13,6 @@ import {
   FiShield,
   FiHeart,
   FiZap,
-  FiCalendar,
   FiMessageCircle,
   FiUpload,
   FiImage,
@@ -22,16 +24,13 @@ import {
   FiLink,
   FiChevronLeft,
   FiChevronRight,
-  FiBriefcase,
   FiUser,
   FiAlertCircle,
-  FiTarget,
   FiSend,
   FiGrid,
   FiList,
   FiAward
 } from "react-icons/fi";
-import confetti from "canvas-confetti";
 import {
   fetchCompanionById,
   addCompanionPhotoApi,
@@ -41,7 +40,6 @@ import {
   addPhotoCommentApi,
   toggleCommentLikeApi,
   deletePhotoCommentApi,
-  createMatchApi,
   openConversationApi,
   normalizeCompanion,
   fetchSubscriptionApi
@@ -54,11 +52,13 @@ import { useSocket } from "../../context/SocketContext";
 
 import CompanionBookingModal from "../../components/companion/CompanionBookingModal";
 import SubscriptionModal from "../../components/subscription/SubscriptionModal";
-import VoiceIntroPlayer from "../../components/audio/VoiceIntroPlayer";
+import ConnectButton, { ConnectCount } from "../../components/connect/ConnectButton";
 import PostDetailModal from "../../components/social/PostDetailModal";
+import { personalizeInteraction } from "../../utils/photoInteraction";
+import { PLACEHOLDER_AVATAR, initialsAvatar } from "../../utils/avatar";
 
 const FALLBACK_PHOTO =
-  "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=800";
+  PLACEHOLDER_AVATAR;
 
 const CompanionProfile = () => {
   const { id } = useParams();
@@ -152,16 +152,16 @@ const CompanionProfile = () => {
       if (!data?.photoUrl) return;
       if (data.companionId !== companion._id && data.companionId !== companion.id) return;
       const uid = user?.id || user?._id ? String(user.id || user._id) : null;
-      const likes = Array.isArray(data.likes) ? data.likes.map(String) : [];
+      const mine = personalizeInteraction(data, uid);
       setPhotoInteractions((prev) => ({
         ...prev,
         [data.photoUrl]: {
           photoUrl: data.photoUrl,
-          likesCount: typeof data.likesCount === "number" ? data.likesCount : likes.length,
-          likedByMe: uid ? likes.includes(uid) : false,
-          likes,
+          likesCount: mine.likesCount,
+          likedByMe: mine.likedByMe,
+          likes: mine.likes,
           likedUsers: Array.isArray(data.likedUsers) ? data.likedUsers : prev[data.photoUrl]?.likedUsers || [],
-          comments: Array.isArray(data.comments) ? data.comments : [],
+          comments: Array.isArray(mine.comments) ? mine.comments : [],
         },
       }));
     };
@@ -178,7 +178,7 @@ const CompanionProfile = () => {
   const photos =
     companion?.photos && companion.photos.length > 0
       ? companion.photos
-      : [FALLBACK_PHOTO];
+      : [initialsAvatar(companion?.firstName) || FALLBACK_PHOTO];
   const ownerKey = companion ? companion.userId || companion.id : null;
 
   const isOwner = Boolean(
@@ -325,21 +325,6 @@ const CompanionProfile = () => {
   };
 
   /* ---------- actions ---------- */
-  const handleLike = async () => {
-    if (!isAuthenticated) return navigate("/login");
-    try {
-      await createMatchApi(companion._id || companion.id);
-      try {
-        confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
-      } catch (err) {
-        console.log(err);
-      }
-      showToast(`It's a match with ${companion.firstName}. You can chat now.`);
-    } catch (err) {
-      showToast(err.message || "Could not create match", "error");
-    }
-  };
-
   const handleShare = async () => {
     const shareData = {
       title: `Meet ${companion.firstName} on Velora`,
@@ -514,14 +499,20 @@ const CompanionProfile = () => {
   }
 
   const isFemale = companion.gender === "FEMALE";
-  const dp = photos[0];
+  const dp = firstPhoto(photos, photos[0]);
   const rate = companion.hourlyRate || 599;
   const rating = companion.rating || 4.9;
   const reviews = companion.reviewCount || 28;
   const cityLabel = `${companion.area ? `${companion.area}, ` : ""}${companion.city || "Delhi NCR"}`;
-  const bioText =
-    companion.bio ||
-    "Friendly, engaging and courteous. Available for coffee chats, dinner walks, shopping company and events.";
+  const bioText = (companion.bio || "").trim();
+  const connectTargetId = String(companion.user?._id || companion.user || companion._id || companion.id);
+
+  // one clean list: interests + activities, without repeats
+  const aboutTags = [...(companion.interests || []), ...(companion.companionActivities || [])]
+    .map((t) => String(t || "").trim())
+    .filter(Boolean)
+    .filter((t, i, all) => all.findIndex((x) => x.toLowerCase() === t.toLowerCase()) === i)
+    .slice(0, 12);
 
   /* ---------- render ---------- */
   return (
@@ -529,7 +520,7 @@ const CompanionProfile = () => {
       {/* ===== Top bar ===== */}
       <div className="cp-topbar">
         <button type="button" className="cp-btn cp-btn-ghost" onClick={() => navigate(-1)}>
-          <FiArrowLeft size={16} /> Back
+          <FiArrowLeft size={16} /> <span className="cp-back-label">Back</span>
         </button>
 
         <div className="cp-topbar-right">
@@ -541,19 +532,20 @@ const CompanionProfile = () => {
           <button
             type="button"
             className="cp-btn cp-btn-ghost cp-btn-icon-sm"
-            onClick={handleLike}
-            aria-label="Like"
-          >
-            <FiHeart size={17} className="cp-rose" /> <span className="cp-btn-label">Like</span>
-          </button>
-          <button
-            type="button"
-            className="cp-btn cp-btn-ghost cp-btn-icon-sm"
             onClick={handleShare}
             aria-label="Share profile"
           >
             <FiShare2 size={17} /> <span className="cp-btn-label">Share</span>
           </button>
+          {!isOwner && (
+            <ProfileActionsMenu
+              targetId={String(companion.user?._id || companion.user || companion._id || companion.id)}
+              name={companion.firstName || "this profile"}
+              onChanged={(action) => {
+                if (action === "blocked") navigate("/explore");
+              }}
+            />
+          )}
         </div>
       </div>
 
@@ -562,7 +554,8 @@ const CompanionProfile = () => {
         <div className="cp-left">
           {/* Hero photo */}
           <div className="cp-card cp-hero" {...swipeHandlers(heroNext, heroPrev)}>
-            <img
+            <Media
+              mode="play"
               src={photos[activePhotoIdx]}
               alt={companion.firstName}
               className="cp-hero-img"
@@ -683,11 +676,34 @@ const CompanionProfile = () => {
                   onClick={() => setActivePhotoIdx(idx)}
                   aria-label={`Show photo ${idx + 1}`}
                 >
-                  <img src={p} alt="" loading="lazy" />
+                  <Media src={p} alt="" loading="lazy" />
                 </button>
               ))}
             </div>
           )}
+
+          {/* Mobile: connects + actions under the photo */}
+          <div className="cp-social-mobile">
+            <p className="cp-social-meta">
+              <ConnectCount targetId={connectTargetId} hideWhenUnavailable />
+              <span>
+                <strong>{reviews}</strong> reviews
+              </span>
+              {companion.distanceKm ? (
+                <span>
+                  <strong>{companion.distanceKm} km</strong> away
+                </span>
+              ) : null}
+            </p>
+            {!isOwner && (
+              <div className="cp-social-actions">
+                <ConnectButton targetId={connectTargetId} name={companion.firstName || "them"} block />
+                <button type="button" className="cp-msg-btn" onClick={requireLogin(handleOpenChat)}>
+                  <FiMessageCircle size={16} /> Message
+                </button>
+              </div>
+            )}
+          </div>
 
           {/* Quick stats */}
           <div className="cp-card cp-stats">
@@ -711,54 +727,30 @@ const CompanionProfile = () => {
             </div>
           </div>
 
-          {/* Voice Intro Player VIP */}
-          <VoiceIntroPlayer companion={companion} variant="card" className="cp-voice-vip" />
-
-          {/* About & Interests Card */}
-          <section className="cp-card cp-pad cp-about-card">
-            <h2 className="cp-h2">
-              <FiUser size={18} className="cp-rose" /> About {companion.firstName}
-            </h2>
-            {companion.occupation && (
-              <p className="cp-job">
-                <FiBriefcase size={14} /> {companion.occupation}
-              </p>
-            )}
-            <p className={`cp-bio ${!bioOpen && bioText.length > 150 ? "is-clamped" : ""}`}>
-              {bioText}
-            </p>
-            {bioText.length > 150 && (
-              <button type="button" className="cp-readmore" onClick={() => setBioOpen((o) => !o)}>
-                {bioOpen ? "Show less" : "Read more"}
-              </button>
-            )}
-
-            {companion.interests && companion.interests.length > 0 && (
-              <>
-                <h3 className="cp-h3">Interests &amp; Passions</h3>
-                <div className="cp-tags">
-                  {companion.interests.map((item, i) => (
-                    <span key={i} className="cp-tag">
-                      {item}
-                    </span>
+          {/* About */}
+          {(companion.occupation || bioText || aboutTags.length > 0) && (
+            <section className="cp-card cp-pad cp-about-card">
+              <h2 className="cp-h2">About</h2>
+              {companion.occupation && <p className="cp-about-job">{companion.occupation}</p>}
+              {bioText && (
+                <>
+                  <p className={`cp-bio ${!bioOpen && bioText.length > 220 ? "is-clamped" : ""}`}>{bioText}</p>
+                  {bioText.length > 220 && (
+                    <button type="button" className="cp-readmore" onClick={() => setBioOpen((o) => !o)}>
+                      {bioOpen ? "Show less" : "Read more"}
+                    </button>
+                  )}
+                </>
+              )}
+              {aboutTags.length > 0 && (
+                <ul className="cp-about-tags" aria-label="Interests">
+                  {aboutTags.map((t) => (
+                    <li key={t}>{t}</li>
                   ))}
-                </div>
-              </>
-            )}
-
-            {companion.companionActivities && companion.companionActivities.length > 0 && (
-              <>
-                <h3 className="cp-h3">Ideal Date Activities</h3>
-                <div className="cp-tags">
-                  {companion.companionActivities.map((act, i) => (
-                    <span key={i} className="cp-tag cp-tag-outline">
-                      <FiTarget size={12} /> {act}
-                    </span>
-                  ))}
-                </div>
-              </>
-            )}
-          </section>
+                </ul>
+              )}
+            </section>
+          )}
 
           {/* Compatibility Card */}
           <section className="cp-card cp-pad cp-compat-section">
@@ -779,9 +771,9 @@ const CompanionProfile = () => {
 
             <div className="cp-compat-meters">
               {[
-                ["Vibe & lifestyle", compat.breakdown.vibeMatch],
-                ["Date style", compat.breakdown.dateStyle],
-                ["Conversation", compat.breakdown.conversation]
+                ["Vibe & lifestyle", Math.round(((compat.breakdown.vibeMatch || 0) / 40) * 100)],
+                ["Interests", Math.round(((compat.breakdown.interestMatch || 0) / 40) * 100)],
+                ["Availability", Math.round(((compat.breakdown.availabilityMatch || 0) / 20) * 100)]
               ].map(([label, value]) => (
                 <div key={label}>
                   <div className="cp-meter-head">
@@ -870,7 +862,7 @@ const CompanionProfile = () => {
                       }}
                       aria-label={`Open ${companion.firstName}'s post ${idx + 1}`}
                     >
-                      <img src={photoUrl} alt={`${companion.firstName} post ${idx + 1}`} loading="lazy" />
+                      <Media src={photoUrl} alt={`${companion.firstName} post ${idx + 1}`} loading="lazy" />
                       <div className="cp-ig-tile-overlay">
                         <span className={stats.likedByMe ? "is-liked" : ""}>
                           <FiHeart size={15} fill={stats.likedByMe ? "currentColor" : "none"} /> {stats.likesCount || 0}
@@ -955,7 +947,7 @@ const CompanionProfile = () => {
                         }}
                         onDoubleClick={() => handleTogglePhotoLike(photoUrl, true)}
                       >
-                        <img src={photoUrl} alt={`${companion.firstName} post ${idx + 1}`} loading="lazy" />
+                        <Media mode="controls" src={photoUrl} alt={`${companion.firstName} post ${idx + 1}`} loading="lazy" />
                       </div>
 
                       {/* IG Action Bar */}
@@ -1097,9 +1089,12 @@ const CompanionProfile = () => {
                   </h1>
                   <p className="cp-loc">
                     <FiMapPin size={13} />
-                    {cityLabel}
-                    {companion.distanceKm ? ` · ${companion.distanceKm} km away` : ""}
+                    <span>
+                      {cityLabel}
+                      {companion.distanceKm ? ` · ${companion.distanceKm} km away` : ""}
+                    </span>
                   </p>
+                  <ConnectCount targetId={connectTargetId} className="cp-id-connects" />
                 </div>
               </div>
               <div className="cp-rating">
@@ -1108,6 +1103,15 @@ const CompanionProfile = () => {
                 <span>({reviews})</span>
               </div>
             </div>
+
+            {!isOwner && (
+              <div className="cp-social-actions cp-social-desk">
+                <ConnectButton targetId={connectTargetId} name={companion.firstName || "them"} block />
+                <button type="button" className="cp-msg-btn" onClick={requireLogin(handleOpenChat)}>
+                  <FiMessageCircle size={16} /> Message
+                </button>
+              </div>
+            )}
 
             {/* Price */}
             <div className="cp-price">
@@ -1132,7 +1136,7 @@ const CompanionProfile = () => {
                 <button
                   type="button"
                   className="cp-btn cp-btn-primary cp-btn-lg cp-block"
-                  onClick={() => navigate("/my-profile")}
+                  onClick={() => navigate("/profile")}
                 >
                   Edit Your Profile
                 </button>
@@ -1147,22 +1151,6 @@ const CompanionProfile = () => {
                   <FiZap size={18} /> Plan a Meetup with {companion.firstName}
                 </button>
 
-                <div className="cp-action-grid">
-                  <button
-                    type="button"
-                    className="cp-btn cp-btn-outline"
-                    onClick={requireLogin(() => setShowBookingModal(true))}
-                  >
-                    <FiCalendar size={15} /> Pick time
-                  </button>
-                  <button
-                    type="button"
-                    className="cp-btn cp-btn-outline"
-                    onClick={requireLogin(handleOpenChat)}
-                  >
-                    <FiMessageCircle size={15} /> Message
-                  </button>
-                </div>
               </>
             )}
 
@@ -1274,7 +1262,7 @@ const CompanionProfile = () => {
                   <input
                     type="url"
                     required
-                    placeholder="https://images.unsplash.com/..."
+                    placeholder="https://…"
                     value={urlInput}
                     onChange={(e) => setUrlInput(e.target.value)}
                   />

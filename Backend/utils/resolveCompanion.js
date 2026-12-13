@@ -13,21 +13,11 @@ const buildCompanionFromUser = (user) => ({
   gender: ["FEMALE", "MALE", "OTHER"].includes(user.gender) ? user.gender : "FEMALE",
   city: user.city?.trim() || "Delhi NCR",
   area: user.area?.trim() || user.city?.trim() || "Connaught Place",
-  bio:
-    user.bio && user.bio.trim().length >= 10
-      ? user.bio.trim()
-      : "Verified Velora member available for coffee, dining, and social outings.",
+  bio: user.bio?.trim() || "",
   occupation: user.occupation?.trim() || "Velora Member",
   hourlyRate: Number(user.hourlyRate) >= 100 ? Number(user.hourlyRate) : 599,
-  interests: Array.isArray(user.interests) && user.interests.length ? user.interests : ["Coffee", "Dining", "Walks"],
-  photos:
-    Array.isArray(user.photos) && user.photos.length > 0
-      ? user.photos
-      : [
-          user.gender === "MALE"
-            ? "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=500"
-            : "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=500"
-        ],
+  interests: Array.isArray(user.interests) ? user.interests : [],
+  photos: Array.isArray(user.photos) ? user.photos.filter(Boolean) : [],
   availableNow: user.availableNow !== undefined ? Boolean(user.availableNow) : true,
   idProofVerified: Boolean(user.identityVerified || user.kycStatus === "VERIFIED")
 });
@@ -38,9 +28,11 @@ const buildCompanionFromUser = (user) => ({
  */
 const syncMissingUsersToCompanions = async () => {
   const existingUserIds = await Companion.distinct("user", { user: { $ne: null } });
+  // Only members who uploaded a photo get a listing; nobody is shown with a stock picture
   const missingUsers = await User.find({
     role: { $ne: ROLES.ADMIN },
-    _id: { $nin: existingUserIds }
+    _id: { $nin: existingUserIds },
+    "photos.0": { $exists: true }
   }).lean();
 
   if (missingUsers.length === 0) return [];
@@ -64,7 +56,7 @@ const resolveCompanionById = async (id) => {
     companion = await Companion.findOne({ user: id });
     if (!companion) {
       const user = await User.findById(id).lean();
-      if (user && user.role !== ROLES.ADMIN) {
+      if (user && user.role !== ROLES.ADMIN && Array.isArray(user.photos) && user.photos.length > 0) {
         companion = await Companion.create(buildCompanionFromUser(user));
       }
     }

@@ -21,6 +21,10 @@ connectDB();
 // ─── App Setup ────────────────────────────────────────────────────────────
 const app = express();
 const httpServer = http.createServer(app);
+
+// Render (and most hosts) sit behind one proxy hop. Without this, every visitor
+// shares the proxy's IP, so the rate limiter below blocks the whole site at once.
+app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS || 1));
 const PORT = process.env.PORT || 5000;
 
 // ─── Security Headers ──────────────────────────────────────────────────────

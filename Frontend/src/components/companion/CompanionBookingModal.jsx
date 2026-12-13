@@ -23,6 +23,7 @@ import { useAuth } from "../../context/AuthContext";
 import NearbyPlaces from "../nearby/NearbyPlaces";
 import SubscriptionModal from "../subscription/SubscriptionModal";
 import "./CompanionBookingModal.css";
+import { PLACEHOLDER_AVATAR } from "../../utils/avatar";
 
 const OCCASIONS = [
   { id: "coffee", name: "Coffee & conversation", fullName: "Artisan Coffee & Conversation", defaultDuration: 2, icon: "☕" },
@@ -101,7 +102,7 @@ const CompanionBookingModal = ({ show, onHide, companion, onSuccess }) => {
 
   const photo =
     companion.photos?.[0] ||
-    "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600";
+    PLACEHOLDER_AVATAR;
   const hourlyRate = companion.hourlyRate || 599;
   const basePrice = hourlyRate * duration;
   const location = companion.area || companion.city || "Delhi NCR";
@@ -109,7 +110,7 @@ const CompanionBookingModal = ({ show, onHide, companion, onSuccess }) => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (isOwnProfile) {
-      setBookingError("You cannot book or rent your own profile.");
+      setBookingError("You cannot book a meetup with your own profile.");
       return;
     }
     if (!agreedSafety || submitting) return;

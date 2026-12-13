@@ -9,8 +9,31 @@ const { ensureCloudinaryUrl } = require("../services/cloudinaryService");
 const { emitEvent } = require("../socket");
 const { buildCompanionFromUser } = require("../utils/resolveCompanion");
 
+const normalizeUsername = (raw) =>
+  String(raw || "")
+    .replace(/^@/, "")
+    .trim()
+    .toLowerCase();
+
+const generateUniqueUsername = async (seed) => {
+  const base =
+    normalizeUsername(seed)
+      .replace(/[^a-z0-9._]/g, "")
+      .slice(0, 20) || "velora_user";
+  let candidate = base.length >= 3 ? base : `${base}123`;
+  let exists = await User.findOne({ username: candidate }).select("_id").lean();
+  let counter = 1;
+  while (exists) {
+    candidate = `${base.slice(0, 22)}${Math.floor(100 + Math.random() * 900) + counter}`;
+    exists = await User.findOne({ username: candidate }).select("_id").lean();
+    counter++;
+  }
+  return candidate;
+};
+
 const buildProfileFromUser = (user) => ({
   userId: user._id,
+  username: user.username || "",
   firstName: user.firstName || "Member",
   lastName: user.lastName || "",
   phone: user.phone || "",
@@ -20,19 +43,18 @@ const buildProfileFromUser = (user) => ({
   state: user.state || "",
   city: user.city || "Delhi NCR",
   area: user.area || "Connaught Place",
-  bio: user.bio || "Velora verified member.",
+  bio: user.bio || "",
   occupation: user.occupation || "Professional",
   hourlyRate: user.hourlyRate || 0,
   availableNow: user.availableNow ?? true,
-  interests: user.interests?.length ? user.interests : ["Coffee", "Dining", "Walks"],
-  photos: user.photos?.length
-    ? user.photos
-    : ["https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=500"]
+  interests: user.interests?.length ? user.interests : [],
+  photos: user.photos?.length ? user.photos : []
 });
 
 const formatUser = (user) => ({
   id: user._id,
   email: user.email,
+  username: user.username || "",
   role: user.role,
   identityVerified: user.identityVerified,
   kycStatus: user.kycStatus,
@@ -75,6 +97,7 @@ const issueTokens = async (user, res) => {
 const register = asyncHandler(async (req, res) => {
   const {
     email,
+    username,
     password,
     role = "CLIENT",
     firstName,
@@ -99,16 +122,26 @@ const register = asyncHandler(async (req, res) => {
     throw ApiError.conflict("An account with this email already exists.");
   }
 
+  let finalUsername = "";
+  if (username && String(username).trim()) {
+    finalUsername = normalizeUsername(username);
+    const existingUsername = await User.findOne({ username: finalUsername }).select("_id").lean();
+    if (existingUsername) {
+      throw ApiError.conflict("This username is already taken. Please choose another.");
+    }
+  } else {
+    const emailPrefix = email.split("@")[0];
+    finalUsername = await generateUniqueUsername(firstName || emailPrefix);
+  }
+
+  // Only the photo the person uploads. No photo means no picture (the app shows initials).
   let resolvedPhotos = Array.isArray(photos) && photos.length > 0
-    ? await Promise.all(photos.map((p) => ensureCloudinaryUrl(p, "profiles")))
-    : [
-        gender === "FEMALE"
-          ? "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=500"
-          : "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=500"
-      ];
+    ? (await Promise.all(photos.map((p) => ensureCloudinaryUrl(p, "profiles")))).filter(Boolean)
+    : [];
 
   const user = await User.create({
     email: email.toLowerCase().trim(),
+    username: finalUsername,
     password,
     role,
     firstName: firstName?.trim() || "Member",
@@ -120,10 +153,10 @@ const register = asyncHandler(async (req, res) => {
     state: state?.trim() || "",
     city: city?.trim() || "Delhi NCR",
     area: area?.trim() || "Connaught Place",
-    bio: bio?.trim() || "Velora verified member.",
+    bio: bio?.trim() || "",
     occupation: occupation?.trim() || "Professional",
     hourlyRate: hourlyRate ? Number(hourlyRate) : 0,
-    interests: Array.isArray(interests) && interests.length ? interests : ["Coffee", "Dining", "Walks"],
+    interests: Array.isArray(interests) ? interests : [],
     photos: resolvedPhotos,
     isAdultConfirmed: Boolean(isAdultConfirmed)
   });
@@ -159,16 +192,21 @@ const register = asyncHandler(async (req, res) => {
  * Public. Authenticates user, returns tokens.
  * ------------------------------------------------------------------ */
 const login = asyncHandler(async (req, res) => {
-  const { email, password } = req.body;
+  const { email, identifier, username, password } = req.body;
+  const rawLogin = String(identifier || email || username || "").trim().toLowerCase();
+  const cleanLogin = rawLogin.startsWith("@") ? rawLogin.slice(1) : rawLogin;
+  const isEmail = /^\S+@\S+\.\S+$/.test(cleanLogin);
 
-  const user = await User.findOne({ email: email.toLowerCase().trim() }).select("+password");
+  const user = await User.findOne(
+    isEmail ? { email: cleanLogin } : { username: cleanLogin }
+  ).select("+password");
   if (!user) {
-    throw ApiError.unauthorized("Invalid email or password.");
+    throw ApiError.unauthorized("Invalid username/email or password.");
   }
 
   const isMatch = await user.comparePassword(password);
   if (!isMatch) {
-    throw ApiError.unauthorized("Invalid email or password.");
+    throw ApiError.unauthorized("Invalid username/email or password.");
   }
 
   const wallet = await Wallet.findOne({ user: user._id }).lean() || {

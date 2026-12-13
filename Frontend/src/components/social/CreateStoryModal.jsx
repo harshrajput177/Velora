@@ -3,18 +3,39 @@ import {
   FiX,
   FiImage,
   FiType,
-  FiLink,
   FiSend,
   FiCamera,
   FiRefreshCw,
-  FiCheck
+  FiStar,
+  FiGlobe,
+  FiChevronDown,
+  FiCheck,
+  FiUsers
 } from "react-icons/fi";
 import { createStoryApi } from "../../services/apiService";
 import { uploadImageToCloudinary } from "../../services/uploadService";
+import { MAX_UPLOAD_BYTES, STORY_MAX_SECONDS, trimmedVideoUrl } from "../../utils/media";
+import { canMakeClip, makeStoryClip, preferMp4Delivery } from "../../utils/videoClip";
+
+// Bigger phone videos are cut to the chosen 15 s and shrunk before upload.
+const MAX_SOURCE_VIDEO_BYTES = 500 * 1024 * 1024;
+import VideoTrimmer from "./VideoTrimmer";
+import StoryAudienceSheet from "./StoryAudienceSheet";
+
+const AUDIENCE_KEY = "velora_story_selected_people";
+const loadSavedPeople = () => {
+  try {
+    const list = JSON.parse(localStorage.getItem(AUDIENCE_KEY) || "[]");
+    return Array.isArray(list) ? list.filter((p) => p && p.userId) : [];
+  } catch {
+    return [];
+  }
+};
 import { useAuth } from "../../context/AuthContext";
 import { checkProfanity } from "../../utils/profanityFilter";
 import { toast } from "../../utils/toast";
 import "./CreateStoryModal.css";
+import { PLACEHOLDER_AVATAR, initialsAvatar } from "../../utils/avatar";
 
 const STORY_GRADIENTS = [
   { id: "ig-sunset", label: "Sunset", value: "linear-gradient(135deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%)" },
@@ -26,7 +47,24 @@ const STORY_GRADIENTS = [
 ];
 
 const DEFAULT_AVATAR =
-  "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80";
+  PLACEHOLDER_AVATAR;
+
+/** Reads a video file's length in seconds (0 if the browser can't tell). */
+const readVideoSeconds = (file) =>
+  new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const v = document.createElement("video");
+    v.preload = "metadata";
+    v.onloadedmetadata = () => {
+      URL.revokeObjectURL(url);
+      resolve(Number.isFinite(v.duration) ? v.duration : 0);
+    };
+    v.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(0);
+    };
+    v.src = url;
+  });
 
 export default function CreateStoryModal({ onClose, onCreated }) {
   const { user, profile } = useAuth();
@@ -34,17 +72,33 @@ export default function CreateStoryModal({ onClose, onCreated }) {
   const [mediaUrl, setMediaUrl] = useState("");
   const [text, setText] = useState("");
   const [bgGradient, setBgGradient] = useState(STORY_GRADIENTS[0].value);
-  const [showUrlInput, setShowUrlInput] = useState(false);
+  const [mediaKind, setMediaKind] = useState("image"); // "image" | "video"
+  const [localVideo, setLocalVideo] = useState(""); // blob: URL for preview + trimming
+  const [videoSeconds, setVideoSeconds] = useState(0);
+  const [trim, setTrim] = useState({ start: 0, end: 0 });
+  const [audience, setAudience] = useState("everyone"); // "everyone" | "connects" | "selected"
+  const [selectedPeople, setSelectedPeople] = useState(loadSavedPeople);
+  const [showAudience, setShowAudience] = useState(false);
+  const previewVideoRef = useRef(null);
+  const localVideoRef = useRef("");
+  localVideoRef.current = localVideo;
+
+  // free the local preview when the sheet closes
+  useEffect(() => () => {
+    if (localVideoRef.current) URL.revokeObjectURL(localVideoRef.current);
+  }, []);
   const [showCaptionInput, setShowCaptionInput] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [pendingVideo, setPendingVideo] = useState(null); // big video, prepared on Share
+  const [preparing, setPreparing] = useState(null); // 0..1 while shrinking the clip
 
   const fileInputRef = useRef(null);
   const textAreaRef = useRef(null);
   const captionInputRef = useRef(null);
 
-  const myAvatar = profile?.photos?.[0] || user?.photos?.[0] || DEFAULT_AVATAR;
+  const myAvatar = profile?.photos?.[0] || user?.photos?.[0] || initialsAvatar(user?.firstName || profile?.firstName);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -68,23 +122,69 @@ export default function CreateStoryModal({ onClose, onCreated }) {
 
   const processFile = async (file) => {
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      toast.error("Please select a valid image file.");
+    const isVideo = file.type.startsWith("video/");
+    if (!file.type.startsWith("image/") && !isVideo) {
+      toast.error("Choose a photo or a video.");
       return;
     }
-    if (file.size > 10 * 1024 * 1024) {
-      toast.error("Image must be under 10 MB.");
+    if (!isVideo && file.size > MAX_UPLOAD_BYTES) {
+      toast.error("Photos must be 10 MB or smaller.");
       return;
+    }
+    if (isVideo && file.size > MAX_SOURCE_VIDEO_BYTES) {
+      toast.error("This video is too large. Choose one under 500 MB.");
+      return;
+    }
+
+    setPendingVideo(null);
+    if (isVideo) {
+      const seconds = await readVideoSeconds(file);
+      if (!seconds) {
+        toast.error("This video couldn't be opened. Try an MP4 video.");
+        if (fileInputRef.current) fileInputRef.current.value = "";
+        return;
+      }
+      // Too big to send as is, and this browser can't shrink it
+      if (file.size > MAX_UPLOAD_BYTES && !canMakeClip()) {
+        toast.error("This browser can't shorten videos. Choose a video under 10 MB, or try Chrome.");
+        if (fileInputRef.current) fileInputRef.current.value = "";
+        return;
+      }
+      if (localVideo) URL.revokeObjectURL(localVideo);
+      setLocalVideo(URL.createObjectURL(file));
+      setVideoSeconds(seconds);
+      setTrim({ start: 0, end: Math.min(seconds || STORY_MAX_SECONDS, STORY_MAX_SECONDS) });
+      setMediaKind("video");
+      setMode("image");
+      setMediaUrl("");
+
+      // Big video: keep it here; the chosen part is cut and shrunk on Share.
+      if (file.size > MAX_UPLOAD_BYTES) {
+        setPendingVideo(file);
+        if (fileInputRef.current) fileInputRef.current.value = "";
+        return;
+      }
+    } else if (localVideo) {
+      URL.revokeObjectURL(localVideo);
+      setLocalVideo("");
     }
 
     try {
       setUploading(true);
-      const url = await uploadImageToCloudinary(file);
-      setMediaUrl(url);
+      // uploadImageToCloudinary resolves to { url, publicId }, not a string
+      const uploaded = await uploadImageToCloudinary(file, "stories");
+      setMediaUrl(uploaded?.url || "");
+      setMediaKind(isVideo ? "video" : "image");
       setMode("image");
-      setShowUrlInput(false);
     } catch (err) {
-      toast.error(err.message || "Failed to upload photo.");
+      toast.error(err.message || "Upload failed. Please try again.");
+      if (isVideo) {
+        setLocalVideo((prev) => {
+          if (prev) URL.revokeObjectURL(prev);
+          return "";
+        });
+        setMediaUrl("");
+      }
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -106,8 +206,8 @@ export default function CreateStoryModal({ onClose, onCreated }) {
     e?.preventDefault?.();
     const cleanText = text.trim();
 
-    if (mode === "image" && !mediaUrl.trim() && !cleanText) {
-      toast.error("Select a photo or switch to Aa Text mode.");
+    if (mode === "image" && !mediaUrl.trim() && !pendingVideo && !cleanText) {
+      toast.error("Choose a photo or video, or switch to Aa text.");
       return;
     }
     if (mode === "text" && !cleanText) {
@@ -125,27 +225,62 @@ export default function CreateStoryModal({ onClose, onCreated }) {
 
     try {
       setSubmitting(true);
+
+      // Big video: cut the chosen part, shrink it, then upload just that clip.
+      let finalUrl = mediaUrl.trim();
+      let alreadyTrimmed = false;
+      if (mode === "image" && pendingVideo) {
+        setPreparing(0);
+        const clip = await makeStoryClip(pendingVideo, trim.start, trim.end, {
+          onProgress: (p) => setPreparing(p)
+        });
+        if (clip.size > MAX_UPLOAD_BYTES) {
+          throw new Error("This part is still over 10 MB. Pick a shorter part and try again.");
+        }
+        setPreparing(1);
+        const uploaded = await uploadImageToCloudinary(clip, "stories");
+        finalUrl = preferMp4Delivery(uploaded?.url || "");
+        if (!finalUrl) throw new Error("Upload failed. Please try again.");
+        alreadyTrimmed = true;
+      }
+
       await createStoryApi({
-        type: mode === "image" && mediaUrl.trim() ? "image" : "text",
-        mediaUrl: mode === "image" ? mediaUrl.trim() : "",
+        type: mode === "image" && finalUrl ? mediaKind : "text",
+        mediaUrl:
+          mode !== "image"
+            ? ""
+            : !alreadyTrimmed && mediaKind === "video" && videoSeconds > 0 &&
+              (trim.start > 0.05 || trim.end < videoSeconds - 0.05)
+            ? trimmedVideoUrl(finalUrl, trim.start, trim.end)
+            : finalUrl,
         text: cleanText,
         bgGradient,
-        textColor: "#ffffff"
+        textColor: "#ffffff",
+        audience,
+        allowedViewers: audience === "selected" ? selectedPeople.map((p) => p.userId) : []
       });
-      toast.success("Shared to your story!");
+      toast.success(
+        audience === "selected"
+          ? `Shared with ${selectedPeople.length} selected ${selectedPeople.length === 1 ? "person" : "people"}`
+          : audience === "connects"
+          ? "Shared with your connects"
+          : "Shared to your story!"
+      );
       onCreated?.();
       onClose?.();
     } catch (err) {
       toast.error(err?.response?.data?.message || err.message || "Could not post story.");
     } finally {
       setSubmitting(false);
+      setPreparing(null);
     }
   };
 
   const canShare =
     !uploading &&
     !submitting &&
-    ((mode === "image" && (mediaUrl.trim() || text.trim())) ||
+    (audience !== "selected" || selectedPeople.length > 0) &&
+    ((mode === "image" && (mediaUrl.trim() || pendingVideo || text.trim())) ||
       (mode === "text" && text.trim()));
 
   return (
@@ -159,7 +294,7 @@ export default function CreateStoryModal({ onClose, onCreated }) {
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*"
+        accept="image/*,video/mp4,video/webm,video/quicktime"
         hidden
         onChange={handleFileChange}
       />
@@ -195,7 +330,7 @@ export default function CreateStoryModal({ onClose, onCreated }) {
           </button>
 
           <div className="ig-csm-top-tools">
-            {mode === "image" && mediaUrl && (
+            {mode === "image" && (mediaUrl || localVideo) && (
               <>
                 <button
                   type="button"
@@ -211,37 +346,53 @@ export default function CreateStoryModal({ onClose, onCreated }) {
                   className="ig-csm-circle-btn"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={uploading}
-                  title="Change photo"
+                  title="Change photo or video"
                 >
                   <FiRefreshCw size={16} className={uploading ? "ig-spin" : ""} />
                 </button>
               </>
             )}
 
-            {mode === "image" && !mediaUrl && (
-              <button
-                type="button"
-                className={`ig-csm-circle-btn ${showUrlInput ? "active" : ""}`}
-                onClick={() => setShowUrlInput((v) => !v)}
-                title="Paste image URL"
-              >
-                <FiLink size={16} />
-              </button>
-            )}
           </div>
         </div>
 
         {/* Center Interactive Canvas */}
         <div className="ig-csm-canvas">
           {mode === "image" ? (
-            mediaUrl ? (
+            mediaUrl || localVideo ? (
               <>
-                <img
-                  src={mediaUrl}
-                  alt="Story preview"
-                  className="ig-csm-full-media"
-                  onClick={() => setShowCaptionInput(true)}
-                />
+                {mediaKind === "video" ? (
+                  <video
+                    ref={previewVideoRef}
+                    src={localVideo || mediaUrl}
+                    className="ig-csm-full-media"
+                    autoPlay
+                    muted
+                    playsInline
+                    onLoadedMetadata={(e) => {
+                      e.currentTarget.currentTime = trim.start;
+                    }}
+                    onTimeUpdate={(e) => {
+                      const v = e.currentTarget;
+                      if (v.currentTime >= trim.end || v.currentTime < trim.start - 0.3) {
+                        v.currentTime = trim.start;
+                        v.play().catch(() => {});
+                      }
+                    }}
+                    onEnded={(e) => {
+                      e.currentTarget.currentTime = trim.start;
+                      e.currentTarget.play().catch(() => {});
+                    }}
+                    onClick={() => setShowCaptionInput(true)}
+                  />
+                ) : (
+                  <img
+                    src={mediaUrl}
+                    alt="Story preview"
+                    className="ig-csm-full-media"
+                    onClick={() => setShowCaptionInput(true)}
+                  />
+                )}
 
                 {/* Direct On-Photo Caption Editor / Display */}
                 {(showCaptionInput || text.trim()) && (
@@ -298,23 +449,8 @@ export default function CreateStoryModal({ onClose, onCreated }) {
                 <div className="ig-csm-camera-orb">
                   <FiCamera size={30} />
                 </div>
-                <h3>{uploading ? "Uploading photo..." : "Add to your story"}</h3>
-                <p>Tap to choose a photo or drag & drop</p>
-
-                {showUrlInput && (
-                  <div
-                    className="ig-csm-url-popover"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <input
-                      type="url"
-                      placeholder="Paste image link (https://...)"
-                      value={mediaUrl}
-                      onChange={(e) => setMediaUrl(e.target.value)}
-                      autoFocus
-                    />
-                  </div>
-                )}
+                <h3>{uploading ? "Uploading…" : "Add to your story"}</h3>
+                <p>Tap to choose a photo or video, or drag it here. For long videos you pick 15 seconds.</p>
               </div>
             )
           ) : (
@@ -335,6 +471,32 @@ export default function CreateStoryModal({ onClose, onCreated }) {
 
         {/* Bottom Floating Controls & Share Bar */}
         <div className="ig-csm-bottom-area">
+          {mode === "image" && mediaKind === "video" && localVideo && videoSeconds > 0 && (
+            <VideoTrimmer
+              src={localVideo}
+              duration={videoSeconds}
+              value={trim}
+              maxSeconds={STORY_MAX_SECONDS}
+              onChange={(next) => {
+                setTrim(next);
+                const v = previewVideoRef.current;
+                if (v && Math.abs(v.currentTime - next.start) > 0.2 && (v.currentTime < next.start || v.currentTime > next.end)) {
+                  v.currentTime = next.start;
+                }
+              }}
+            />
+          )}
+          {mode === "image" && mediaKind === "video" && uploading && (
+            <p className="ig-csm-upload-note">Uploading video… you can pick the part to share meanwhile.</p>
+          )}
+          {mode === "image" && pendingVideo && preparing !== null && (
+            <div className="ig-csm-prep" role="status" aria-live="polite">
+              <span className="ig-csm-prep-bar">
+                <span style={{ width: `${Math.round((preparing || 0) * 100)}%` }} />
+              </span>
+              {preparing < 1 ? "Preparing your video… keep this screen open" : "Uploading…"}
+            </div>
+          )}
           {/* Gradient Swatches in Text Mode */}
           {mode === "text" && (
             <div className="ig-csm-swatch-row">
@@ -351,6 +513,29 @@ export default function CreateStoryModal({ onClose, onCreated }) {
               ))}
             </div>
           )}
+
+          <button
+            type="button"
+            className={`ig-csm-audience ${audience !== "everyone" ? `is-${audience}` : ""}`}
+            onClick={() => setShowAudience(true)}
+            aria-label="Choose who can see this story"
+          >
+            {audience === "selected" ? (
+              <FiStar size={14} />
+            ) : audience === "connects" ? (
+              <FiUsers size={14} />
+            ) : (
+              <FiGlobe size={14} />
+            )}
+            <span>
+              {audience === "selected"
+                ? `Selected people · ${selectedPeople.length}`
+                : audience === "connects"
+                ? "Connects only"
+                : "Everyone can see"}
+            </span>
+            <FiChevronDown size={14} />
+          </button>
 
           <div className="ig-csm-footer-bar">
             {/* Mode Switcher Pill */}
@@ -385,11 +570,41 @@ export default function CreateStoryModal({ onClose, onCreated }) {
               onClick={handleSubmit}
             >
               <img src={myAvatar} alt="" className="ig-csm-share-avatar" />
-              <span>{submitting ? "Sharing..." : "Your story"}</span>
+              <span>
+                {preparing !== null && preparing < 1
+                  ? `Preparing ${Math.round(preparing * 100)}%`
+                  : preparing === 1 && submitting
+                  ? "Uploading…"
+                  : submitting
+                  ? "Sharing…"
+                  : audience === "selected"
+                  ? "Selected people"
+                  : audience === "connects"
+                  ? "Connects"
+                  : "Your story"}
+              </span>
               <FiSend size={14} />
             </button>
           </div>
         </div>
+
+        {showAudience && (
+          <StoryAudienceSheet
+            audience={audience}
+            selected={selectedPeople}
+            onClose={() => setShowAudience(false)}
+            onDone={(mode, people) => {
+              setAudience(mode);
+              setSelectedPeople(people);
+              try {
+                localStorage.setItem(AUDIENCE_KEY, JSON.stringify(people));
+              } catch {
+                /* remembering the list is optional */
+              }
+              setShowAudience(false);
+            }}
+          />
+        )}
       </div>
     </div>
   );

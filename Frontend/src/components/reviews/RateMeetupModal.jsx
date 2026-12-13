@@ -15,6 +15,7 @@ import { checkProfanity } from "../../utils/profanityFilter";
 import { createReviewApi } from "../../services/apiService";
 import { useAuth } from "../../context/AuthContext";
 import "./RateMeetupModal.css";
+import { PLACEHOLDER_AVATAR } from "../../utils/avatar";
 
 const COMPLIMENT_TAGS = [
   "Punctual & Polite",
@@ -155,7 +156,7 @@ const RateMeetupModal = ({ show, onHide, booking, targetCompanion, onReviewSubmi
           {/* Meetup Info Card */}
           <div className="vrate-companion-card">
             <img
-              src={companion.photos?.[0] || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200"}
+              src={companion.photos?.[0] || PLACEHOLDER_AVATAR}
               alt={companion.firstName}
               className="vrate-avatar"
             />

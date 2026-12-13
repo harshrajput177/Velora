@@ -9,6 +9,7 @@ const {
 } = require("../controllers/companion.controller");
 const { protect, optionalAuth, isAdmin } = require("../middleware/auth.middleware");
 const { validate, validators } = require("../middleware/validate.middleware");
+const { commentLimiter } = require("../middleware/rateLimiter.middleware");
 
 // Public (optional auth for personalization)
 router.get("/", optionalAuth, getAllCompanions);
@@ -25,7 +26,7 @@ router.delete("/:id", protect, isAdmin, deleteCompanion);
 // Photo management & Instagram-style interactions
 router.post("/:id/photos", protect, addPhoto);
 router.post("/:id/photos/like", protect, togglePhotoLike);
-router.post("/:id/photos/comment", protect, addPhotoComment);
+router.post("/:id/photos/comment", protect, commentLimiter, addPhotoComment);
 router.post("/:id/photos/comment/:commentId/like", protect, toggleCommentLike);
 router.delete("/:id/photos/comment/:commentId", protect, deletePhotoComment);
 router.delete("/:id/photos/:photoIndex", protect, deletePhoto);

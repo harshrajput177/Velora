@@ -696,3 +696,146 @@
     transition: none;
   }
 }
+/* =========================================================
+   VELORA — disappearing chats (Snapchat-style)
+   ========================================================= */
+.ms-ephemeral-note {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 6px;
+  max-width: 440px;
+  margin: 4px auto 14px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--v-tint, #f4eef6);
+  color: var(--v-ink-2, #4a3a55);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.ms-ephemeral-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+@media (hover: none) {
+  .ms-note-desktop { display: none; }
+}
+
+.ms-row {
+  align-items: center;
+  gap: 6px;
+}
+
+.ms-row.is-received .ms-save-btn { order: 2; }
+
+.ms-bubble {
+  -webkit-touch-callout: none;
+  user-select: text;
+  transition: transform 0.18s var(--v-ease, ease), background 0.2s ease;
+}
+
+.ms-bubble:active { transform: scale(0.98); }
+
+/* saved messages read like Snapchat's: kept, visibly marked */
+.ms-bubble.is-saved.is-received {
+  background: var(--v-tint, #f4eef6);
+  border-color: var(--v-line-strong, #ddd1e2);
+}
+
+.ms-bubble.is-saved.is-sent {
+  background: var(--v-rose-d, #c2164a);
+}
+
+.ms-saved-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-right: 6px;
+  font-weight: 700;
+}
+
+.ms-save-btn {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--v-faint, #a79bae);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.ms-row:hover .ms-save-btn,
+.ms-save-btn:focus-visible,
+.ms-save-btn.is-on {
+  opacity: 1;
+}
+
+.ms-save-btn:hover {
+  background: var(--v-tint, #f4eef6);
+  color: var(--v-ink, #1f1028);
+}
+
+.ms-save-btn.is-on {
+  color: var(--v-rose, #e5245e);
+}
+
+.ms-save-btn.is-on svg { fill: currentColor; }
+
+/* phones use press-and-hold instead of the hover button */
+@media (hover: none) {
+  .ms-save-btn { display: none; }
+}
+
+/* ---------- Pro gate: read for free, reply with Pro ---------- */
+.ms-locked {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 12px 12px;
+  padding: 12px 12px 12px 14px;
+  border-radius: 18px;
+  background: var(--v-plum, #2a1236);
+  color: #fff;
+}
+.ms-locked-ic {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--v-marigold, #f4a21b);
+}
+.ms-locked-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ms-locked-txt strong { font-size: 0.92rem; font-weight: 700; }
+.ms-locked-txt small { font-size: 0.78rem; color: rgba(255, 255, 255, 0.72); }
+.ms-locked-btn {
+  height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--v-marigold, #f4a21b);
+  color: var(--v-ink, #1f1028);
+  font-weight: 800;
+  font-size: 0.85rem;
+  flex: none;
+}
+.ms-locked-btn:hover { background: #ffb43a; }
+.ms-partner-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 14px 6px;
+  font-size: 0.76rem;
+  color: var(--v-muted, #7a6b84);
+}

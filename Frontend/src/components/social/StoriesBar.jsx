@@ -8,9 +8,10 @@ import { toast } from "../../utils/toast";
 import CreateStoryModal from "./CreateStoryModal";
 import StoryViewerModal from "./StoryViewerModal";
 import "./StoriesBar.css";
+import { PLACEHOLDER_AVATAR, initialsAvatar } from "../../utils/avatar";
 
 const DEFAULT_AVATAR =
-  "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80";
+  PLACEHOLDER_AVATAR;
 
 export default function StoriesBar() {
   const { user, profile, isAuthenticated } = useAuth();
@@ -39,6 +40,12 @@ export default function StoriesBar() {
   useEffect(() => {
     loadStories();
   }, [loadStories, isAuthenticated]);
+
+  useEffect(() => {
+    const refresh = () => loadStories();
+    window.addEventListener("velora:story-created", refresh);
+    return () => window.removeEventListener("velora:story-created", refresh);
+  }, [loadStories]);
 
   useEffect(() => {
     if (!socket) return;
@@ -79,7 +86,7 @@ export default function StoriesBar() {
     .filter((g) => !g.isMe);
 
   const myAvatar =
-    myGroup?.avatar || profile?.photos?.[0] || user?.photos?.[0] || DEFAULT_AVATAR;
+    myGroup?.avatar || profile?.photos?.[0] || user?.photos?.[0] || initialsAvatar(user?.firstName || profile?.firstName);
 
   const handleCreateClick = (e) => {
     e?.stopPropagation?.();
@@ -121,7 +128,7 @@ export default function StoriesBar() {
           {/* Your Story */}
           <div className="ig-story-item">
             <div
-              className={`ig-avatar-ring ${myGroup ? "unseen" : "no-story"}`}
+              className={`ig-avatar-ring ${myGroup ? "unseen" : "no-story"} ${myGroup?.hasSelected ? "is-selected" : myGroup?.hasConnects ? "is-connects" : ""}`}
               onClick={handleMyRingClick}
               role="button"
               tabIndex={0}
@@ -160,7 +167,7 @@ export default function StoriesBar() {
             otherGroups.map((group) => (
               <div key={group.userId} className="ig-story-item">
                 <div
-                  className={`ig-avatar-ring ${group.hasUnseen ? "unseen" : "seen"}`}
+                  className={`ig-avatar-ring ${group.hasUnseen ? "unseen" : "seen"} ${group.hasSelected ? "is-selected" : group.hasConnects ? "is-connects" : ""}`}
                   onClick={() => setViewerIndex(group.originalIndex)}
                   role="button"
                   tabIndex={0}
@@ -172,7 +179,7 @@ export default function StoriesBar() {
                   aria-label={`View ${group.name}'s story`}
                 >
                   <div className="ig-avatar-inner">
-                    <img src={group.avatar || DEFAULT_AVATAR} alt={group.name} />
+                    <img src={group.avatar || initialsAvatar(group.name)} alt={group.name} />
                   </div>
                   {group.stories?.length > 1 && (
                     <span className="ig-story-count-badge">

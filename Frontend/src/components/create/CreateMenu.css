@@ -1,0 +1,105 @@
+.vc-wrap {
+  position: relative;
+}
+
+.vc-plus {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1.5px solid var(--v-ink);
+  background: var(--v-surface);
+  color: var(--v-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.25s var(--v-spring);
+}
+
+.vc-plus:hover,
+.vc-plus.is-open {
+  background: var(--v-ink);
+  color: #fff;
+}
+
+.vc-plus.is-open svg {
+  transform: rotate(45deg);
+}
+
+.vc-plus svg {
+  transition: transform 0.25s var(--v-ease);
+}
+
+.vc-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 1100;
+  width: 296px;
+  padding: 6px;
+  background: var(--v-surface);
+  border: 1px solid var(--v-line);
+  border-radius: var(--v-r-lg);
+  box-shadow: var(--v-sh-2);
+  transform-origin: top right;
+  animation: vPopIn 0.2s var(--v-ease);
+}
+
+.vc-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border: 0;
+  border-radius: var(--v-r-md);
+  background: transparent;
+  text-align: left;
+  color: var(--v-ink);
+}
+
+.vc-item:hover,
+.vc-item:focus-visible {
+  background: var(--v-tint);
+}
+
+.vc-ic {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--v-tint);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.vc-ic-story {
+  background: var(--v-blush);
+  color: var(--v-rose);
+}
+
+.vc-txt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.vc-txt strong {
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.vc-txt small {
+  font-size: 0.74rem;
+  color: var(--v-muted);
+}
+
+@media (max-width: 575.98px) {
+  .vc-plus {
+    width: 38px;
+    height: 38px;
+  }
+  .vc-menu {
+    right: -46px;
+  }
+}

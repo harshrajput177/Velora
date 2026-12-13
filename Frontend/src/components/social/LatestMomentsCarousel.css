@@ -331,3 +331,10 @@
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
 }
+
+.lmc-connect { display: inline-flex; }
+.lmc-connect .cnx-btn.cnx-sm { height: 28px; padding: 0 11px; font-size: 0.74rem; gap: 4px; }
+.lmc-connect .cnx-icon.cnx-sm { width: 28px; padding: 0; }
+.lmc-connect .cnx-soft,
+.lmc-connect .cnx-outline,
+.lmc-connect .cnx-icon { background: rgba(255, 255, 255, 0.92); color: #1f1028; border-color: transparent; }
