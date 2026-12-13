@@ -3,6 +3,8 @@ import { io } from "socket.io-client";
 import { useAuth } from "./AuthContext";
 import { STORAGE_KEYS } from "../utils/mockStorage";
 import { PRIMARY_SOCKET_URL, LOCAL_SOCKET_URL } from "../config/apiConfig";
+import { loadConnectInbox, refreshConnection } from "../utils/connections";
+import { toast } from "../utils/toast";
 
 const SocketContext = createContext(null);
 
@@ -67,6 +69,21 @@ export const SocketProvider = ({ children }) => {
 
     s.on("review:created", () => {
       pushNotification("New verified review posted", "review");
+    });
+
+    s.on("connect:request", ({ from } = {}) => {
+      loadConnectInbox();
+      if (from?.userId) refreshConnection(from.userId);
+      pushNotification(`${from?.name || "Someone"} wants to connect`, "connect");
+      toast.info(`${from?.name || "Someone"} wants to connect`);
+    });
+
+    s.on("connect:accepted", ({ from } = {}) => {
+      loadConnectInbox();
+      if (from?.userId) refreshConnection(from.userId);
+      if (from?.companionId) refreshConnection(from.companionId);
+      pushNotification(`${from?.name || "Someone"} accepted your connect request`, "connect");
+      toast.success(`${from?.name || "Someone"} accepted your connect request`);
     });
 
     s.on("chat:receive", (msg) => {

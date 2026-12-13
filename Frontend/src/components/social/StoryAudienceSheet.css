@@ -1,0 +1,77 @@
+.sas-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.sas-sheet {
+  width: 100%;
+  max-height: 82%;
+  display: flex;
+  flex-direction: column;
+  background: var(--v-surface, #fff);
+  color: var(--v-ink, #1f1028);
+  border-radius: 24px 24px 0 0;
+  padding: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+  font-family: var(--v-font-ui, system-ui, sans-serif);
+  animation: sasUp 0.28s var(--v-ease, ease);
+}
+
+@keyframes sasUp { from { transform: translateY(30px); opacity: 0.6; } to { transform: none; opacity: 1; } }
+
+.sas-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.sas-head h3 { margin: 0; font-family: var(--v-font-display, inherit); font-size: 1.2rem; font-weight: 800; letter-spacing: -0.02em; }
+.sas-head button { width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--v-tint, #f4eef6); color: inherit; display: inline-flex; align-items: center; justify-content: center; }
+
+.sas-options { display: flex; flex-direction: column; gap: 6px; }
+.sas-options button,
+.sas-results button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border: 1.5px solid var(--v-line, #ece4ef);
+  border-radius: 16px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.sas-options button.is-on { border-color: var(--v-ink, #1f1028); }
+
+.sas-ic { width: 38px; height: 38px; border-radius: 12px; background: var(--v-tint, #f4eef6); display: flex; align-items: center; justify-content: center; flex: none; }
+.sas-ic-sel { background: #dcfce7; color: #15803d; }
+.sas-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sas-txt strong { font-size: 0.93rem; font-weight: 700; }
+.sas-txt small { font-size: 0.78rem; color: var(--v-muted, #7a6b84); }
+
+.sas-radio { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--v-line-strong, #ddd1e2); flex: none; }
+.is-on > .sas-radio { border: 6px solid var(--v-ink, #1f1028); }
+
+.sas-picker { margin-top: 12px; display: flex; flex-direction: column; min-height: 0; flex: 1; }
+
+.sas-chips { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.sas-chips li { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 3px; border-radius: 999px; background: #dcfce7; font-size: 0.8rem; font-weight: 600; }
+.sas-chips img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
+.sas-chips button { width: 20px; height: 20px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.08); color: inherit; display: inline-flex; align-items: center; justify-content: center; }
+
+.sas-search { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; margin: 0 0 8px; border-radius: 12px; background: var(--v-tint, #f4eef6); color: var(--v-muted, #7a6b84); }
+.sas-search input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: 500 0.92rem var(--v-font-ui, inherit); color: var(--v-ink, #1f1028); }
+
+.sas-results { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+.sas-results button { border-color: transparent; padding: 6px 8px; }
+.sas-results button:hover { background: var(--v-tint, #f4eef6); }
+.sas-results img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex: none; }
+.sas-none { padding: 14px 8px; color: var(--v-muted, #7a6b84); font-size: 0.88rem; }
+
+.sas-check { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--v-line-strong, #ddd1e2); display: flex; align-items: center; justify-content: center; color: #fff; flex: none; }
+.sas-check.is-on { background: #16a34a; border-color: #16a34a; }
+
+.sas-done { margin-top: 12px; width: 100%; padding: 13px; border: 0; border-radius: 999px; background: var(--v-ink, #1f1028); color: #fff; font-weight: 700; font-size: 0.95rem; }
+.sas-done:disabled { background: var(--v-line-strong, #ddd1e2); color: var(--v-muted, #7a6b84); }
+
+.sas-ic-con { background: rgba(124, 58, 237, 0.12); color: #6d28d9; }

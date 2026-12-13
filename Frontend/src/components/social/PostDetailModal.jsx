@@ -24,6 +24,7 @@ import {
 import { checkProfanity } from "../../utils/profanityFilter";
 import { useAuth } from "../../context/AuthContext";
 import "./PostDetailModal.css";
+import Media from "../media/Media";
 
 const QUICK_EMOJIS = ["❤️", "🙌", "🔥", "👏", "😍", "✨", "😊"];
 
@@ -46,7 +47,8 @@ const PostDetailModal = ({
   interactions = {},
   onInteractionUpdate,
   onShowToast,
-  isOwner = false
+  isOwner = false,
+  headerExtra = null
 }) => {
   const navigate = useNavigate();
   const { user, isAuthenticated } = useAuth();
@@ -505,6 +507,7 @@ const PostDetailModal = ({
           >
             Profile
           </button>
+          {headerExtra}
         </header>
 
         {/* Scrollable Body on Mobile / 2-Column Grid on Desktop */}
@@ -525,7 +528,7 @@ const PostDetailModal = ({
               if (dx > 45) setIdx((i) => (i - 1 + photos.length) % photos.length);
             }}
           >
-            <img src={activePhotoUrl} alt={`${companion.firstName} post`} className="ig-media-img" />
+            <Media mode="full" src={activePhotoUrl} alt={`${companion.firstName} post`} className="ig-media-img" />
 
             {heartBurst && (
               <div className="ig-heart-burst" aria-hidden="true">
@@ -614,6 +617,7 @@ const PostDetailModal = ({
                 >
                   Profile
                 </button>
+                {headerExtra}
                 <button type="button" className="ig-close-btn" onClick={onClose} aria-label="Close">
                   <FiX size={20} />
                 </button>

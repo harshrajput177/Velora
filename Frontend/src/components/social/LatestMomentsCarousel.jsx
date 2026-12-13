@@ -18,9 +18,14 @@ import {
 } from "react-icons/fi";
 import { FaHeart } from "react-icons/fa";
 import "./LatestMomentsCarousel.css";
+import Media from "../media/Media";
+import { personalizeInteraction } from "../../utils/photoInteraction";
+import ConnectButton from "../connect/ConnectButton";
+import { useConnection } from "../../utils/connections";
+import { PLACEHOLDER_AVATAR } from "../../utils/avatar";
 
 const DEFAULT_AVATAR =
-  "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80";
+  PLACEHOLDER_AVATAR;
 
 const timeAgo = (dateStr) => {
   if (!dateStr) return "";
@@ -38,8 +43,26 @@ const timeAgo = (dateStr) => {
   });
 };
 
+/** Rose Connect pill on a moment; falls back to "View" when connecting isn't possible. */
+const MomentConnect = ({ targetId, name }) => {
+  const conn = useConnection(targetId || null);
+  if (!conn.loading && !conn.error && conn.connectable && conn.status !== "self") {
+    return (
+      <span className="lmc-connect" onClick={(e) => e.stopPropagation()}>
+        <ConnectButton targetId={targetId} name={name} size="sm" />
+      </span>
+    );
+  }
+  return (
+    <span className="lmc-open-chip">
+      View <FiArrowUpRight size={12} />
+    </span>
+  );
+};
+
 export default function LatestMomentsCarousel({ maxPosts = 10 }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  const myId = user?.id || user?._id ? String(user.id || user._id) : null;
   const { socket } = useSocket() || {};
   const navigate = useNavigate();
   const trackRef = useRef(null);
@@ -62,16 +85,19 @@ export default function LatestMomentsCarousel({ maxPosts = 10 }) {
 
   useEffect(() => {
     if (!socket) return;
-    const handler = ({ companionId, photoUrl, interaction }) => {
-      if (!interaction) return;
+    // the server sends the interaction itself: { companionId, photoUrl, likes, comments, ... }
+    const handler = (data) => {
+      const payload = data?.interaction || data;
+      if (!payload?.photoUrl) return;
+      const key = `${payload.companionId}:${payload.photoUrl}`;
       setInteractionsMap((prev) => ({
         ...prev,
-        [`${companionId}:${photoUrl}`]: interaction
+        [key]: { ...(prev[key] || {}), ...personalizeInteraction(payload, myId) }
       }));
     };
     socket.on("photo:updated", handler);
     return () => socket.off("photo:updated", handler);
-  }, [socket]);
+  }, [socket, myId]);
 
   const updateScrollButtons = useCallback(() => {
     const el = trackRef.current;
@@ -256,7 +282,8 @@ export default function LatestMomentsCarousel({ maxPosts = 10 }) {
               onClick={() => handlePhotoTap(m, idx)}
             >
               <div className="lmc-media">
-                <img
+                <Media
+                  mode="play"
                   src={imgUrl || DEFAULT_AVATAR}
                   alt={m.caption || `${m.name}'s moment`}
                   loading="lazy"
@@ -309,9 +336,10 @@ export default function LatestMomentsCarousel({ maxPosts = 10 }) {
                       <span className="lmc-stat">
                         <FiMessageCircle size={12} /> {commentsCount}
                       </span>
-                      <span className="lmc-open-chip">
-                        View <FiArrowUpRight size={12} />
-                      </span>
+                      <MomentConnect
+                        targetId={String(m.companion?.user?._id || m.companion?.user || m.companionId || "")}
+                        name={m.companion?.firstName || m.name}
+                      />
                     </div>
                   </div>
                 </div>

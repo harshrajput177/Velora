@@ -21,6 +21,8 @@ import { useSocket } from "../../context/SocketContext";
 import { toast } from "../../utils/toast";
 import PostDetailModal from "../social/PostDetailModal";
 import "./SnapMomentsSection.css";
+import Media from "../media/Media";
+import { personalizeInteraction } from "../../utils/photoInteraction";
 
 const CATEGORIES = [
   { id: "all", label: "All" },
@@ -125,20 +127,20 @@ const SnapMomentsSection = ({ onOpenBookingModal, companions = null }) => {
     if (!socket) return undefined;
     const handlePhotoUpdated = (data) => {
       if (!data?.photoUrl) return;
-      const likes = Array.isArray(data.likes) ? data.likes.map(String) : [];
+      const mine = personalizeInteraction(data, myId);
       setInteractionsMap((prev) => ({
         ...prev,
         [data.photoUrl]: {
           companionId: String(data.companionId || prev[data.photoUrl]?.companionId || ""),
           photoUrl: data.photoUrl,
-          likesCount: typeof data.likesCount === "number" ? data.likesCount : likes.length,
-          likedByMe: myId ? likes.includes(myId) : Boolean(prev[data.photoUrl]?.likedByMe),
-          likes,
+          likesCount: mine.likesCount,
+          likedByMe: mine.likedByMe,
+          likes: mine.likes,
           likedUsers: Array.isArray(data.likedUsers)
             ? data.likedUsers
             : prev[data.photoUrl]?.likedUsers || [],
-          commentsCount: Array.isArray(data.comments) ? data.comments.length : 0,
-          comments: Array.isArray(data.comments) ? data.comments : []
+          commentsCount: Array.isArray(mine.comments) ? mine.comments.length : 0,
+          comments: Array.isArray(mine.comments) ? mine.comments : []
         }
       }));
     };
@@ -370,7 +372,8 @@ const SnapMomentsSection = ({ onOpenBookingModal, companions = null }) => {
                     onClick={(e) => handlePhotoTap(e, snap)}
                     onDoubleClick={(e) => handleToggleLike(e, snap, true)}
                   >
-                    <img
+                    <Media
+                      mode="play"
                       src={snap.photo}
                       alt={`${snap.name}'s post`}
                       className="snap-photo-img"

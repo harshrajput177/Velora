@@ -125,9 +125,9 @@ const Discover = () => {
       <div className="discover-header-wrap">
         <div>
           <h2 className="discover-title">
-            {mode === "dates" ? "Dates & Social Plans" : mode === "companion" ? "Social Companions" : "Discover People & Posts"}
+            {mode === "dates" ? "Dates & social plans" : mode === "companion" ? "Social companions" : "Find your companion"}
           </h2>
-          <p className="discover-sub">Browse verified profiles across India, explore posts, like &amp; comment, and connect safely.</p>
+          <p className="discover-sub">Every profile is ID-verified and 18+. Filter by who you want to meet and what you&apos;re planning.</p>
         </div>
 
         {/* Search + Filter Pills */}
@@ -220,7 +220,7 @@ const Discover = () => {
       {loading ? (
         <div className="row g-3 g-md-4">
           {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-            <div key={n} className="col-6 col-sm-6 col-lg-4 col-xl-3">
+            <div key={n} className="col-6 col-md-4 col-xl-3">
               <div className="velora-skel-card">
                 <div className="velora-skel" style={{ height: viewMode === "grid" ? 190 : 260, borderRadius: 0 }} />
                 <div className="p-3">
@@ -248,7 +248,7 @@ const Discover = () => {
           {visibleProfiles.map(p => (
             <div
               key={p.userId || p.id}
-              className={viewMode === "grid" ? "col-6 col-sm-6 col-lg-4 col-xl-3" : "col-12 col-sm-6 col-lg-4 col-xl-3"}
+              className={viewMode === "grid" ? "col-12 col-sm-6 col-md-4 col-xl-3" : "col-12 col-sm-6 col-md-4 col-xl-3"}
             >
               <ProfileCard
                 profile={p}

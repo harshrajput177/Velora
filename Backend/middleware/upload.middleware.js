@@ -8,7 +8,10 @@ const ALLOWED_MIME_TYPES = new Set([
   "image/webp",
   "image/gif",
   "image/heic",
-  "image/heif"
+  "image/heif",
+  "video/mp4",
+  "video/webm",
+  "video/quicktime"
 ]);
 
 const storage = multer.memoryStorage();
@@ -17,7 +20,7 @@ const fileFilter = (req, file, cb) => {
   if (ALLOWED_MIME_TYPES.has(file.mimetype)) {
     cb(null, true);
   } else {
-    cb(ApiError.badRequest("Only image files (JPG, PNG, WEBP, GIF, HEIC) are allowed."), false);
+    cb(ApiError.badRequest("Only photos (JPG, PNG, WEBP, GIF, HEIC) or videos (MP4, WEBM, MOV) are allowed."), false);
   }
 };
 
@@ -25,7 +28,7 @@ const upload = multer({
   storage,
   fileFilter,
   limits: {
-    fileSize: 10 * 1024 * 1024 // 10 MB per image
+    fileSize: 10 * 1024 * 1024 // 10 MB per photo or video
   }
 });
 

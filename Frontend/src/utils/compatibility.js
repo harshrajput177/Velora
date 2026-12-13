@@ -30,7 +30,8 @@ export const calculateCompatibility = (companion) => {
     availabilityScore = 20;
   }
 
-  const overallScore = Math.min(Math.round((vibeScore + interestScore + availabilityScore) / 3), 100);
+  // the three parts add up to 100 (40 + 40 + 20)
+  const overallScore = Math.min(Math.round(vibeScore + interestScore + availabilityScore), 100);
 
   return {
     score: overallScore,

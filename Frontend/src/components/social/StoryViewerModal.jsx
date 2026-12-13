@@ -2,18 +2,27 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   FiX, FiHeart, FiEye, FiTrash2, FiChevronLeft, FiChevronRight,
-  FiPause, FiPlay, FiCheckCircle, FiUser, FiSend
+  FiPause, FiPlay, FiCheckCircle, FiUser, FiSend, FiMessageCircle, FiLock,
+  FiVolume2, FiVolumeX, FiStar, FiUsers
 } from "react-icons/fi";
 import { FaHeart } from "react-icons/fa";
-import { viewStoryApi, toggleStoryLikeApi, deleteStoryApi } from "../../services/apiService";
+import {
+  viewStoryApi, toggleStoryLikeApi, deleteStoryApi, sendStoryReplyApi
+} from "../../services/apiService";
+import { checkProfanity } from "../../utils/profanityFilter";
+import { parseTimeFragment } from "../../utils/media";
 import { useAuth } from "../../context/AuthContext";
 import { toast } from "../../utils/toast";
 import "./StoryViewerModal.css";
+import { PLACEHOLDER_AVATAR, initialsAvatar } from "../../utils/avatar";
 
-const STORY_DURATION_MS = 5500;
+// Every story frame gets 15 seconds; a video plays for its own length, capped at 15 seconds
+const STORY_DURATION_MS = 15 * 1000;
+const MAX_REPLY_LENGTH = 300;
+const MAX_VIDEO_STORY_MS = 15 * 1000;
 
 const DEFAULT_AVATAR =
-  "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80";
+  PLACEHOLDER_AVATAR;
 
 const timeAgo = (dateStr) => {
   if (!dateStr) return "Just now";
@@ -52,6 +61,11 @@ export default function StoryViewerModal({
   const [showViewers, setShowViewers] = useState(false);
   const [likeOverride, setLikeOverride] = useState({});
   const [replyText, setReplyText] = useState("");
+  const [sendingReply, setSendingReply] = useState(false);
+  const [sheetTab, setSheetTab] = useState("viewers");
+  const [videoMs, setVideoMs] = useState(null);
+  const [muted, setMuted] = useState(true);
+  const videoRef = useRef(null);
 
   const viewedSetRef = useRef(new Set());
 
@@ -140,12 +154,28 @@ export default function StoryViewerModal({
       .catch(() => {});
   }, [currentStory?._id, isAuthenticated, onRefresh]);
 
-  // Progress bar auto-advance timer
+  // a new story starts with an unknown video length
+  useEffect(() => {
+    setVideoMs(null);
+  }, [currentStory?._id]);
+
+  // keep the video in step with pause / the viewers sheet
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    if (paused || showViewers) v.pause();
+    else v.play().catch(() => {});
+  }, [paused, showViewers, currentStory?._id]);
+
+  // Progress bar auto-advance timer (video stories run for the clip's length)
   useEffect(() => {
     if (!currentStory || paused || showViewers) return;
+    const isVideo = currentStory.type === "video";
+    if (isVideo && !videoMs) return;
 
+    const durationMs = isVideo ? videoMs : STORY_DURATION_MS;
     const tickMs = 50;
-    const step = (tickMs / STORY_DURATION_MS) * 100;
+    const step = (tickMs / durationMs) * 100;
 
     const timer = setInterval(() => {
       setProgress((prev) => {
@@ -159,7 +189,7 @@ export default function StoryViewerModal({
     }, tickMs);
 
     return () => clearInterval(timer);
-  }, [currentStory, paused, showViewers, goNext]);
+  }, [currentStory, paused, showViewers, goNext, videoMs]);
 
   if (!currentGroup || !currentStory) return null;
 
@@ -246,11 +276,41 @@ export default function StoryViewerModal({
     navigate(`/companion/${currentGroup.companionId}`);
   };
 
-  const handleSendReply = (e) => {
+  const handleSendReply = async (e) => {
     e.preventDefault();
-    if (!replyText.trim()) return;
-    toast.success(`Reply sent to ${currentGroup.name}!`);
-    setReplyText("");
+    const text = replyText.trim();
+    if (!text || sendingReply) return;
+
+    if (!isAuthenticated) {
+      toast.info("Please log in to send a message.");
+      onClose?.();
+      navigate("/login");
+      return;
+    }
+
+    const { hasProfanity, message } = checkProfanity(text);
+    if (hasProfanity) {
+      toast.error(message);
+      return;
+    }
+
+    setSendingReply(true);
+    try {
+      await sendStoryReplyApi(currentStory._id, text);
+      toast.success(`Message sent to ${currentGroup.name.split(" ")[0]}`);
+      setReplyText("");
+      setPaused(false);
+    } catch (err) {
+      toast.error(err?.message || "Could not send message.");
+    } finally {
+      setSendingReply(false);
+    }
+  };
+
+  const openSheet = (tab) => {
+    setSheetTab(tab);
+    setShowViewers(true);
+    setPaused(true);
   };
 
   const showPrevArrow =
@@ -325,7 +385,7 @@ export default function StoryViewerModal({
           >
             <div className="ig-svm-avatar-ring">
               <img
-                src={currentGroup.avatar || DEFAULT_AVATAR}
+                src={currentGroup.avatar || initialsAvatar(currentGroup.name)}
                 alt={currentGroup.name}
                 className="ig-svm-avatar"
               />
@@ -336,10 +396,38 @@ export default function StoryViewerModal({
                 {currentGroup.verified && <FiCheckCircle className="ig-svm-verified" />}
               </span>
               <span className="ig-svm-time">{timeAgo(currentStory.createdAt)}</span>
+              {currentStory.audience === "selected" && (
+                <span className="ig-svm-selected" title="Only selected people can see this">
+                  <FiStar size={10} />
+                  {currentStory.isOwner && currentStory.selectedCount
+                    ? `${currentStory.selectedCount} selected`
+                    : "Selected"}
+                </span>
+              )}
+              {currentStory.audience === "connects" && (
+                <span className="ig-svm-selected is-connects" title="Only connects can see this">
+                  <FiUsers size={10} />
+                  Connects
+                </span>
+              )}
             </div>
           </div>
 
           <div className="ig-svm-header-actions">
+            {currentStory.type === "video" && (
+              <button
+                type="button"
+                className="ig-svm-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMuted((m) => !m);
+                }}
+                aria-label={muted ? "Turn sound on" : "Turn sound off"}
+                title={muted ? "Sound on" : "Sound off"}
+              >
+                {muted ? <FiVolumeX size={15} /> : <FiVolume2 size={15} />}
+              </button>
+            )}
             <button
               type="button"
               className="ig-svm-btn"
@@ -371,13 +459,40 @@ export default function StoryViewerModal({
 
         {/* Story Main Content Area */}
         <div className="ig-svm-content">
-          {currentStory.type === "image" && currentStory.mediaUrl ? (
+          {(currentStory.type === "image" || currentStory.type === "video") && currentStory.mediaUrl ? (
             <>
-              <img
-                src={currentStory.mediaUrl}
-                alt={currentStory.text || `${currentGroup.name}'s story`}
-                className="ig-svm-media"
-              />
+              {currentStory.type === "video" ? (
+                <video
+                  key={currentStory._id}
+                  ref={videoRef}
+                  src={currentStory.mediaUrl}
+                  className="ig-svm-media"
+                  autoPlay
+                  playsInline
+                  muted={muted}
+                  preload="auto"
+                  onLoadedMetadata={(e) => {
+                    // Cloudinary-trimmed clips already have the right length; a #t=start,end
+                    // fragment (non-Cloudinary media) is trimmed here instead.
+                    const frag = parseTimeFragment(currentStory.mediaUrl);
+                    if (frag) e.currentTarget.currentTime = frag.start;
+                    const seconds = frag ? frag.end - frag.start : e.currentTarget.duration || 0;
+                    const ms = seconds * 1000;
+                    setVideoMs(Math.min(ms > 0 && Number.isFinite(ms) ? ms : STORY_DURATION_MS, MAX_VIDEO_STORY_MS));
+                  }}
+                  onTimeUpdate={(e) => {
+                    const frag = parseTimeFragment(currentStory.mediaUrl);
+                    if (frag && e.currentTarget.currentTime >= frag.end) e.currentTarget.pause();
+                  }}
+                  onError={() => setVideoMs(STORY_DURATION_MS)}
+                />
+              ) : (
+                <img
+                  src={currentStory.mediaUrl}
+                  alt={currentStory.text || `${currentGroup.name}'s story`}
+                  className="ig-svm-media"
+                />
+              )}
               {currentStory.text && (
                 <div className="ig-svm-caption-overlay">
                   <p>{currentStory.text}</p>
@@ -396,20 +511,18 @@ export default function StoryViewerModal({
           {currentStory.isOwner ? (
             /* Story Owner Actions: Stacked Viewer Avatars + "Seen by X" */
             <div className="ig-svm-owner-bar">
+              <div className="ig-svm-owner-actions">
               <button
                 type="button"
                 className="ig-svm-views-trigger"
-                onClick={() => {
-                  setShowViewers((v) => !v);
-                  setPaused(true);
-                }}
+                onClick={() => openSheet("viewers")}
               >
                 {currentStory.viewers?.length > 0 ? (
                   <div className="ig-svm-viewer-stack">
                     {currentStory.viewers.slice(0, 3).map((v, i) => (
                       <img
                         key={`${v.user}-${i}`}
-                        src={v.userPhoto || DEFAULT_AVATAR}
+                        src={v.userPhoto || initialsAvatar(v.userName)}
                         alt=""
                       />
                     ))}
@@ -419,6 +532,16 @@ export default function StoryViewerModal({
                 )}
                 <span>Seen by {currentStory.viewsCount}</span>
               </button>
+              <button
+                type="button"
+                className="ig-svm-views-trigger"
+                onClick={() => openSheet("messages")}
+                aria-label={`${currentStory.repliesCount || 0} messages`}
+              >
+                <FiMessageCircle size={16} />
+                <span>{currentStory.repliesCount || 0}</span>
+              </button>
+              </div>
               <div className="ig-svm-owner-likes">
                 <FaHeart className="ig-heart-active" size={16} />
                 <span>{liveLike.likesCount}</span>
@@ -432,12 +555,19 @@ export default function StoryViewerModal({
                   type="text"
                   placeholder={`Send message to ${currentGroup.name.split(" ")[0]}...`}
                   value={replyText}
+                  maxLength={MAX_REPLY_LENGTH}
+                  disabled={sendingReply}
                   onChange={(e) => setReplyText(e.target.value)}
                   onFocus={() => setPaused(true)}
                   onBlur={() => setPaused(false)}
                 />
                 {replyText.trim() && (
-                  <button type="submit" className="ig-svm-send-btn">
+                  <button
+                    type="submit"
+                    className="ig-svm-send-btn"
+                    disabled={sendingReply}
+                    aria-label="Send message"
+                  >
                     <FiSend size={15} />
                   </button>
                 )}
@@ -475,7 +605,26 @@ export default function StoryViewerModal({
           <div className="ig-svm-viewers-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="ig-svm-sheet-drag-handle" />
             <div className="ig-svm-sheet-head">
-              <h3>Seen by {currentStory.viewsCount}</h3>
+              <div className="ig-svm-sheet-tabs" role="tablist">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={sheetTab === "viewers"}
+                  className={sheetTab === "viewers" ? "active" : ""}
+                  onClick={() => setSheetTab("viewers")}
+                >
+                  <FiEye size={14} /> Seen by {currentStory.viewsCount}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={sheetTab === "messages"}
+                  className={sheetTab === "messages" ? "active" : ""}
+                  onClick={() => setSheetTab("messages")}
+                >
+                  <FiMessageCircle size={14} /> Messages {currentStory.repliesCount || 0}
+                </button>
+              </div>
               <button
                 type="button"
                 className="ig-svm-sheet-close"
@@ -487,12 +636,39 @@ export default function StoryViewerModal({
                 <FiX />
               </button>
             </div>
+            {sheetTab === "messages" ? (
+              <div className="ig-svm-viewers-list">
+                {currentStory.replies?.length > 0 ? (
+                  currentStory.replies.map((r) => (
+                    <div key={r._id} className="ig-svm-reply-row">
+                      <img src={r.userPhoto || initialsAvatar(r.userName)} alt={r.userName} />
+                      <div className="ig-svm-reply-body">
+                        <div className="ig-svm-reply-meta">
+                          <strong>{r.userName}</strong>
+                          <span>{timeAgo(r.sentAt)}</span>
+                        </div>
+                        <p>{r.text}</p>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="ig-svm-no-viewers">
+                    <p>No messages yet</p>
+                    <span>Messages people send on this story will show up here.</span>
+                  </div>
+                )}
+                <div className="ig-svm-readonly-note">
+                  <FiLock size={12} />
+                  <span>Story messages are read-only. Chatting needs a Velora subscription.</span>
+                </div>
+              </div>
+            ) : (
             <div className="ig-svm-viewers-list">
               {currentStory.viewers?.length > 0 ? (
                 currentStory.viewers.map((v, idx) => (
                   <div key={`${v.user}-${idx}`} className="ig-svm-viewer-row">
                     <img
-                      src={v.userPhoto || DEFAULT_AVATAR}
+                      src={v.userPhoto || initialsAvatar(v.userName)}
                       alt={v.userName}
                     />
                     <div className="ig-svm-viewer-info">
@@ -508,6 +684,7 @@ export default function StoryViewerModal({
                 </div>
               )}
             </div>
+            )}
           </div>
         )}
       </div>

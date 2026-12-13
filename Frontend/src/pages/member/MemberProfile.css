@@ -1,0 +1,35 @@
+.mp-root { max-width: 520px; margin: 0 auto; padding: 8px 16px 120px; font-family: var(--v-font-ui); color: var(--v-ink); }
+.mp-top { display: flex; align-items: center; justify-content: space-between; padding: 6px 0 10px; }
+.mp-icon { width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: inherit; display: inline-flex; align-items: center; justify-content: center; }
+.mp-icon:hover { background: var(--v-tint); }
+
+.mp-card {
+  background: var(--v-surface);
+  border: 1px solid var(--v-line);
+  border-radius: var(--v-r-xl, 28px);
+  padding: 28px 22px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.mp-avatar { width: 112px; height: 112px; border-radius: 50%; object-fit: cover; background: var(--v-tint); box-shadow: 0 0 0 4px var(--v-surface), 0 0 0 6px var(--v-line); margin-bottom: 14px; }
+.mp-name { font-family: var(--v-font-display); font-size: 1.55rem; font-weight: 800; letter-spacing: -0.03em; margin: 0; }
+.mp-handle { margin: 2px 0 0; color: var(--v-muted); font-size: 0.92rem; }
+.mp-city { margin: 6px 0 0; color: var(--v-muted); font-size: 0.84rem; display: inline-flex; align-items: center; gap: 4px; }
+.mp-count { margin: 14px 0 2px; }
+.mp-bio { margin: 12px 0 0; font-size: 0.92rem; line-height: 1.55; max-width: 38ch; }
+.mp-actions { display: flex; gap: 8px; width: 100%; margin-top: 20px; }
+.mp-actions > * { flex: 1; }
+.mp-msg { height: 42px; border-radius: 999px; border: 1.5px solid var(--v-line-strong); background: transparent; color: var(--v-ink); font-weight: 700; font-size: 0.92rem; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.mp-msg:hover { border-color: var(--v-ink); }
+.mp-hint { margin: 14px 0 0; font-size: 0.8rem; color: var(--v-muted); display: flex; align-items: center; gap: 6px; }
+
+.mp-missing h1 { font-family: var(--v-font-display); font-size: 1.2rem; font-weight: 800; margin: 0 0 6px; }
+.mp-missing p { color: var(--v-muted); font-size: 0.9rem; margin: 0 0 16px; }
+.mp-plain { border: 0; border-radius: 999px; padding: 10px 18px; background: var(--v-tint); font-weight: 700; color: var(--v-ink); }
+
+.mp-skeleton { gap: 10px; }
+.mp-sk-avatar { width: 112px; height: 112px; border-radius: 50%; background: var(--v-tint); }
+.mp-sk-line { width: 60%; height: 14px; border-radius: 7px; background: var(--v-tint); }
+.mp-sk-line.short { width: 35%; }

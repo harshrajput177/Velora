@@ -10,6 +10,7 @@ import { fetchCompanionReviewsApi } from "../../services/apiService";
 import { useSocket } from "../../context/SocketContext";
 import RateMeetupModal from "./RateMeetupModal";
 import "./ReviewsList.css";
+import { PLACEHOLDER_AVATAR } from "../../utils/avatar";
 
 const ReviewsList = ({ targetUser, canRate = true }) => {
   const { socket } = useSocket() || {};
@@ -163,7 +164,7 @@ const ReviewsList = ({ targetUser, canRate = true }) => {
             const authorPic =
               rev.authorPhoto ||
               rev.client?.photos?.[0] ||
-              "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200";
+              PLACEHOLDER_AVATAR;
             const dateStr = rev.createdAt
               ? new Date(rev.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
               : rev.date || "";

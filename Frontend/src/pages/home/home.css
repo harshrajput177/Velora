@@ -892,7 +892,7 @@
    ========================= */
 .vl-exp-shell {
   display: grid;
-  grid-template-columns: 1fr 1.05fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
   gap: 28px;
   padding: 32px;
   border-radius: 28px;
@@ -907,6 +907,7 @@
 .vl-exp-left {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .vl-exp-lead {
@@ -997,6 +998,7 @@
 
 .vl-exp-spotlight {
   position: relative;
+  min-width: 0;
   border-radius: 22px;
   overflow: hidden;
   min-height: 430px;
@@ -1106,16 +1108,22 @@
 
 @media (max-width: 960px) {
   .vl-exp-shell {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     padding: 20px 16px;
     gap: 18px;
     border-radius: 22px;
+  }
+  .vl-exp-lead {
+    margin-bottom: 16px;
   }
   .vl-exp-tabs {
     flex-direction: row;
     overflow-x: auto;
     padding-bottom: 4px;
     scrollbar-width: none;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 2px;
+    -webkit-overflow-scrolling: touch;
   }
   .vl-exp-tabs::-webkit-scrollbar {
     display: none;
@@ -1123,7 +1131,21 @@
   .vl-exp-tab {
     flex: 0 0 auto;
     width: auto;
-    padding: 9px 12px;
+    padding: 8px 14px 8px 8px;
+    gap: 10px;
+    scroll-snap-align: start;
+  }
+  .vl-exp-tab:hover {
+    transform: none;
+  }
+  .vl-exp-tab-txt strong {
+    white-space: nowrap;
+  }
+  .vl-exp-em {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    font-size: 1rem;
   }
   .vl-exp-tab-txt small,
   .vl-exp-arr {
@@ -1138,4 +1160,819 @@
   .vl-exp-cta {
     width: 100%;
   }
+}
+@media (max-width: 480px) {
+  .vl-exp-shell {
+    padding: 18px 14px;
+    border-radius: 20px;
+  }
+  .vl-exp-lead {
+    font-size: 0.88rem;
+  }
+  .vl-exp-spotlight {
+    min-height: 0;
+    border-radius: 18px;
+    padding-top: 150px;
+  }
+  .vl-exp-top-badges {
+    top: 12px;
+    left: 12px;
+    right: 12px;
+  }
+  .vl-exp-content {
+    padding: 16px;
+  }
+  .vl-exp-content h3 {
+    font-size: 1.2rem;
+  }
+  .vl-exp-sub {
+    font-size: 0.85rem;
+    margin-bottom: 10px;
+  }
+  .vl-exp-venue {
+    font-size: 0.7rem;
+    padding: 4px 9px;
+  }
+  .vl-exp-quote {
+    font-size: 0.78rem;
+    margin-bottom: 14px;
+  }
+  .vl-exp-cta {
+    justify-content: center;
+  }
+}
+
+/* =====================================================================
+   VELORA 2.0 — HOME
+   Signature: the hero search is an "outing ticket" (perforated stub).
+   Everything else stays calm so the ticket and the people stand out.
+   ===================================================================== */
+.vl {
+  --ink: var(--v-ink);
+  --ink-soft: var(--v-ink-2);
+  --muted: var(--v-muted);
+  --bg: var(--v-surface);
+  --surface: var(--v-tint);
+  --line: var(--v-line);
+  --line-soft: var(--v-line);
+  --rose: var(--v-rose);
+  --rose-d: var(--v-rose-d);
+  --rose-soft: var(--v-blush);
+  --emerald: var(--v-mint);
+  --nav: 68px;
+  --shadow-sm: var(--v-sh-1);
+  --shadow-md: var(--v-sh-1);
+  --shadow-lg: var(--v-sh-2);
+
+  font-family: var(--v-font-ui);
+  background: var(--v-paper);
+  padding-bottom: 104px;
+}
+
+@media (max-width: 575.98px) {
+  .vl { --nav: 60px; }
+}
+
+.vl h1, .vl h2, .vl h3, .vl h4 {
+  font-family: var(--v-font-display);
+  font-variation-settings: "opsz" 96;
+  letter-spacing: -0.03em;
+}
+
+.vl-sec { margin-top: 88px; }
+
+/* ---------- Buttons ---------- */
+.vl-btn {
+  background: var(--v-rose);
+  border-radius: var(--v-r-full);
+  font-weight: 700;
+  box-shadow: var(--v-sh-rose);
+  transition: transform 0.2s var(--v-ease), background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.vl-btn:hover {
+  background: var(--v-rose-d);
+  transform: translateY(-1px);
+}
+
+.vl-btn svg {
+  transition: transform 0.25s var(--v-ease);
+}
+
+.vl-btn:hover svg {
+  transform: translateX(3px);
+}
+
+.vl-btn-outline {
+  border-radius: var(--v-r-full);
+  border: 1.5px solid var(--v-ink);
+  color: var(--v-ink);
+  background: transparent;
+  font-weight: 700;
+}
+
+.vl-btn-outline:hover {
+  background: var(--v-ink);
+  color: #fff;
+  border-color: var(--v-ink);
+}
+
+/* ---------- Hero ---------- */
+.vl-hero {
+  background: transparent;
+  border-bottom: 0;
+  overflow: visible;
+  padding: 36px 0 72px;
+}
+
+.vl-hero::after { display: none; }
+
+.vl-hero-grid {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 56px;
+}
+
+.vl-live {
+  background: var(--v-surface);
+  border: 1px solid var(--v-line);
+  color: var(--v-ink-2);
+  box-shadow: var(--v-sh-1);
+  margin-bottom: 26px;
+}
+
+.vl-live .vl-dot { background: var(--v-mint); }
+
+.vl-hero h1 {
+  font-size: clamp(2.6rem, 5.4vw, 4.75rem);
+  font-weight: 800;
+  line-height: 0.96;
+  letter-spacing: -0.045em;
+  max-width: 11ch;
+}
+
+.vl-hero h1 span {
+  display: inline;
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  color: var(--v-ink);
+}
+
+.vl-sub {
+  margin: 22px 0 30px;
+  max-width: 46ch;
+  font-size: 1.06rem;
+  color: var(--v-ink-2);
+}
+
+/* The ticket */
+.vl-ticket {
+  position: relative;
+  max-width: 600px;
+  background: var(--v-surface);
+  border: 1px solid var(--v-line);
+  border-radius: var(--v-r-lg);
+  box-shadow: var(--v-sh-2);
+  transition: box-shadow 0.3s var(--v-ease), transform 0.3s var(--v-ease);
+}
+
+.vl-ticket:focus-within {
+  box-shadow: 0 0 0 4px var(--v-blush), var(--v-sh-2);
+}
+
+.vl-ticket .vl-role-tabs {
+  position: relative;
+  display: flex;
+  margin: 0;
+  padding: 10px 10px 12px;
+  gap: 4px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+/* perforation line + punched notches */
+.vl-ticket .vl-role-tabs::after {
+  content: "";
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 0;
+  border-bottom: 2px dashed var(--v-line-strong);
+}
+
+.vl-ticket::before,
+.vl-ticket::after {
+  content: "";
+  position: absolute;
+  top: 46px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--v-paper);
+  border: 1px solid var(--v-line);
+  z-index: 1;
+}
+
+.vl-ticket::before {
+  left: -12px;
+  clip-path: inset(0 0 0 50%);
+}
+
+.vl-ticket::after {
+  right: -12px;
+  clip-path: inset(0 50% 0 0);
+}
+
+.vl-ticket .vl-role-tabs button {
+  flex: 1;
+  padding: 9px 12px;
+  border-radius: var(--v-r-full);
+  font: 700 0.86rem var(--v-font-ui);
+  color: var(--v-muted);
+  transition: background 0.25s var(--v-ease), color 0.25s ease;
+}
+
+.vl-ticket .vl-role-tabs button:hover {
+  color: var(--v-ink);
+}
+
+.vl-ticket .vl-role-tabs button.on {
+  background: var(--v-ink);
+  color: #fff;
+  box-shadow: none;
+}
+
+.vl-ticket .vl-search {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 12px 10px 10px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 4px;
+}
+
+.vl-ticket .vl-search:focus-within {
+  box-shadow: none;
+}
+
+.vl-search label {
+  padding: 8px 14px;
+  border-radius: var(--v-r-md);
+}
+
+.vl-search label:hover { background: var(--v-tint); }
+.vl-search label + label { border-left: 1px solid var(--v-line); }
+
+.vl-search span {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--v-muted);
+}
+
+.vl-search select {
+  font: 700 0.98rem var(--v-font-ui);
+  color: var(--v-ink);
+}
+
+.vl-ticket .vl-search .vl-btn {
+  align-self: stretch;
+  padding: 0 24px;
+  border-radius: var(--v-r-md);
+  white-space: nowrap;
+}
+
+.vl-assure {
+  margin-top: 26px;
+  color: var(--v-ink-2);
+}
+
+.vl-assure li svg { color: var(--v-mint); }
+
+.vl-assure-cta a {
+  color: var(--v-rose);
+  border-bottom-color: currentColor;
+}
+
+/* Hero deck: polaroid-style portraits that deal themselves out on load */
+.vl-deck-card {
+  border: 6px solid #fff;
+  border-radius: 24px;
+  box-shadow: var(--v-sh-2);
+}
+
+.vl-deck-1 { animation: vDeal1 0.9s 0.35s var(--v-ease) both; }
+.vl-deck-2 { animation: vDeal2 0.9s 0.2s var(--v-ease) both; }
+.vl-deck-3 { animation: vDeal3 0.9s 0.5s var(--v-ease) both; }
+
+@keyframes vDeal1 {
+  from { opacity: 0; transform: translate(90px, 30px) rotate(0deg); }
+}
+@keyframes vDeal2 {
+  from { opacity: 0; transform: translateY(40px) scale(0.94); }
+}
+@keyframes vDeal3 {
+  from { opacity: 0; transform: translate(-90px, 30px) rotate(0deg); }
+}
+
+.vl-deck-rate svg { color: var(--v-marigold); fill: var(--v-marigold); }
+.vl-deck-ver svg { color: var(--v-mint); }
+
+.vl-deck-price {
+  background: var(--v-rose);
+}
+
+.vl-float-pill {
+  border-radius: var(--v-r-lg);
+  border: 1px solid var(--v-line);
+  box-shadow: var(--v-sh-2);
+  animation: vlFadeUp 0.6s 0.95s var(--v-ease) both;
+}
+
+.vl-float-heart {
+  background: var(--v-blush);
+  color: var(--v-rose);
+}
+
+/* Hero load sequence */
+.vl-anim-1 { animation: vRise 0.7s 0.05s var(--v-ease) both; }
+.vl-anim-2 { animation: vRise 0.8s 0.12s var(--v-ease) both; }
+.vl-anim-3 { animation: vRise 0.7s 0.22s var(--v-ease) both; }
+.vl-anim-4 { animation: vRise 0.7s 0.32s var(--v-ease) both; }
+.vl-anim-5 { animation: vRise 0.7s 0.42s var(--v-ease) both; }
+.vl-anim-media { animation: none; }
+
+@keyframes vRise {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- Occasions ---------- */
+.vl-occ-sec { margin-top: 8px; }
+
+.vl-sec-inline { margin-bottom: 18px; }
+
+.vl-sec-inline h3 {
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+.vl-sec-inline a {
+  color: var(--v-ink);
+  font-weight: 700;
+  border-bottom: 1.5px solid var(--v-ink);
+  padding-bottom: 1px;
+}
+
+.vl-occ-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.vl-occ-card {
+  height: auto;
+  aspect-ratio: 4 / 5;
+  border-radius: var(--v-r-lg);
+  box-shadow: none;
+  background: var(--v-tint);
+  transition: transform 0.35s var(--v-ease);
+}
+
+.vl-occ-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--v-sh-2);
+}
+
+.vl-occ-card img {
+  transition: transform 0.7s var(--v-ease);
+}
+
+.vl-occ-overlay {
+  padding: 14px;
+  background: linear-gradient(180deg, transparent 35%, rgba(31, 16, 40, 0.88) 100%);
+}
+
+.vl-occ-overlay strong {
+  font-family: var(--v-font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* ---------- Sticky filter bar ---------- */
+.vl-bar {
+  top: var(--nav);
+  background: rgba(250, 247, 251, 0.86);
+  border-top: 1px solid var(--v-line);
+  border-bottom: 1px solid var(--v-line);
+  box-shadow: none;
+}
+
+.vl-seg {
+  background: var(--v-tint);
+  border: 0;
+  box-shadow: none;
+}
+
+.vl-seg button {
+  font-weight: 700;
+  color: var(--v-muted);
+}
+
+.vl-seg button.on {
+  background: var(--v-ink);
+  color: #fff;
+  box-shadow: none;
+}
+
+.vl-select,
+.vl-toggle {
+  border: 1px solid var(--v-line);
+  background: var(--v-surface);
+  color: var(--v-ink);
+  font-weight: 600;
+  border-radius: var(--v-r-full);
+}
+
+.vl-toggle.on {
+  background: var(--v-mint-soft);
+  border-color: var(--v-mint);
+  color: var(--v-mint);
+}
+
+.vl-toggle .vl-dot { background: var(--v-mint); }
+
+/* ---------- Listing ---------- */
+.vl-count h2,
+.vl-count h3 {
+  font-size: clamp(1.7rem, 3vw, 2.3rem);
+  font-weight: 700;
+}
+
+.vl-count-pill {
+  background: var(--v-surface);
+  border: 1px solid var(--v-line);
+  color: var(--v-ink-2);
+}
+
+.vl-grid {
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 20px;
+}
+
+.vl-skel {
+  border-radius: var(--v-r-lg);
+  background: linear-gradient(90deg, var(--v-tint) 25%, #fff 50%, var(--v-tint) 75%);
+  background-size: 200% 100%;
+}
+
+/* ---------- Section headings ---------- */
+.vl-eyebrow {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--v-rose);
+  margin-bottom: 8px;
+}
+
+.vl-h2 {
+  font-size: clamp(1.9rem, 3.4vw, 2.6rem);
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+/* ---------- Curated experiences ---------- */
+.vl-exp-shell {
+  background: var(--v-surface);
+  border: 1px solid var(--v-line);
+  border-radius: var(--v-r-xl);
+  box-shadow: none;
+}
+
+.vl-exp-tab {
+  background: var(--v-surface);
+  border-color: var(--v-line);
+  border-radius: var(--v-r-md);
+}
+
+.vl-exp-tab:hover {
+  background: var(--v-tint);
+  border-color: var(--v-line-strong);
+}
+
+.vl-exp-tab.is-active {
+  border-color: var(--v-ink);
+  box-shadow: none;
+}
+
+.vl-exp-tab.is-active .vl-exp-em {
+  background: var(--v-blush);
+  border-color: transparent;
+}
+
+.vl-exp-tab.is-active .vl-exp-arr { color: var(--v-ink); }
+
+.vl-exp-spotlight {
+  border-radius: var(--v-r-lg);
+  background: var(--v-plum);
+  box-shadow: none;
+}
+
+.vl-exp-img {
+  animation: vImgIn 0.6s var(--v-ease);
+}
+
+@keyframes vImgIn {
+  from { opacity: 0.2; transform: scale(1.04); }
+  to { opacity: 1; transform: none; }
+}
+
+.vl-exp-content h3 {
+  font-size: 1.7rem;
+  font-weight: 700;
+}
+
+/* ---------- How it works (a real sequence, so numbers stay) ---------- */
+.vl-band {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+.vl-steps {
+  gap: 0;
+  border-top: 1.5px solid var(--v-ink);
+}
+
+.vl-steps li {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 26px 28px 8px 0;
+}
+
+.vl-steps li + li {
+  border-left: 1px solid var(--v-line);
+  padding-left: 28px;
+}
+
+.vl-steps li:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+.vl-steps b {
+  width: auto;
+  height: auto;
+  background: none;
+  color: var(--v-rose);
+  font-family: var(--v-font-display);
+  font-size: 2.6rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  margin-bottom: 18px;
+  display: block;
+}
+
+.vl-steps h4 {
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+/* ---------- Safety: the one dark moment on the page ---------- */
+.vl-safe {
+  background: var(--v-plum);
+  border: 0;
+  border-radius: var(--v-r-xl);
+  box-shadow: none;
+  color: #fff;
+  padding: 56px;
+}
+
+.vl-safe h2 {
+  color: #fff;
+  font-size: clamp(1.9rem, 3.2vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+.vl-safe p { color: rgba(255, 255, 255, 0.72); }
+
+.vl-safe-ic {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--v-blush-2);
+}
+
+.vl-safe li {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.92);
+  border-radius: var(--v-r-md);
+}
+
+.vl-safe li:hover {
+  transform: none;
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.vl-safe li svg { color: #5EE0B5; }
+
+.vl-safe .vl-btn-dark,
+.vl-safe .vl-btn {
+  background: #fff;
+  color: var(--v-ink);
+  box-shadow: none;
+}
+
+.vl-safe .vl-btn-dark:hover,
+.vl-safe .vl-btn:hover {
+  background: var(--v-blush);
+}
+
+/* ---------- Tablet ---------- */
+@media (max-width: 960px) {
+  .vl-hero-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+  .vl-hero h1 { max-width: 13ch; }
+  .vl-occ-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .vl-safe { grid-template-columns: minmax(0, 1fr); padding: 36px 28px; gap: 28px; }
+}
+
+/* ---------- Phone ---------- */
+@media (max-width: 640px) {
+  .vl-sec { margin-top: 64px; }
+
+  .vl-hero { padding: 20px 0 40px; }
+  .vl-live { margin-bottom: 18px; font-size: 0.78rem; }
+  .vl-hero h1 { font-size: clamp(2.35rem, 11vw, 3rem); }
+  .vl-sub { font-size: 0.98rem; margin: 16px 0 22px; }
+
+  /* the deck is decoration; on phones the ticket comes first */
+  .vl-deck-wrap { display: none; }
+
+  .vl-ticket::before,
+  .vl-ticket::after { top: 44px; }
+
+  .vl-ticket .vl-role-tabs button {
+    padding: 9px 6px;
+    font-size: 0.8rem;
+  }
+
+  .vl-ticket .vl-search {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    padding: 10px 8px 8px;
+  }
+
+  .vl-ticket .vl-search .vl-btn {
+    grid-column: 1 / -1;
+    padding: 14px 20px;
+    margin-top: 6px;
+    justify-content: center;
+  }
+
+  .vl-search label { padding: 8px 10px; }
+  .vl-search select { font-size: 0.92rem; }
+
+  .vl-assure {
+    gap: 8px 16px;
+    font-size: 0.8rem;
+    margin-top: 20px;
+  }
+
+  /* occasions become a swipeable shelf */
+  .vl-occ-grid {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    gap: 10px;
+    margin: 0 -18px;
+    padding: 0 18px 4px;
+    scrollbar-width: none;
+  }
+  .vl-occ-grid::-webkit-scrollbar { display: none; }
+  .vl-occ-card {
+    flex: 0 0 38%;
+    scroll-snap-align: start;
+  }
+  .vl-sec-inline h3 { font-size: 1.3rem; }
+
+  /* two-up compact companion grid */
+  .vl-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .vl-skel { height: 260px; }
+
+  .vl-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .vl-steps li,
+  .vl-steps li + li {
+    border-left: 0;
+    padding: 20px 0;
+  }
+  .vl-steps li + li { border-top: 1px solid var(--v-line); }
+  .vl-steps b { font-size: 2.1rem; margin-bottom: 10px; }
+
+  .vl-safe { padding: 30px 22px; border-radius: 22px; }
+}
+
+/* ---------- 2.0 refinements ---------- */
+.vl-hero { padding-top: 28px; }
+.vl-hero-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); }
+
+.vl-hero h1 {
+  font-size: clamp(2.6rem, 4.5vw, 4.1rem);
+  max-width: none;
+  line-height: 0.98;
+}
+
+.vl-hero h1 br { display: none; }
+
+.vl-hero h1 span {
+  display: block;
+  width: fit-content;
+  margin-top: 0.2em;
+  padding-bottom: 0.06em;
+  font-size: 0.62em;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: var(--v-rose, #e5245e);
+  background: linear-gradient(90deg, #d41b52 0%, #e5245e 45%, #f2557f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.vl-ticket .vl-role-tabs button { white-space: nowrap; }
+
+@media (max-width: 960px) {
+  .vl-hero-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 640px) {
+  .vl-hero h1 { font-size: clamp(2.3rem, 10.5vw, 2.9rem); }
+  .vl-hero h1 span { font-size: 0.62em; }
+}
+
+#vl-list { scroll-margin-top: var(--nav); }
+
+@media (max-width: 640px) {
+  .vl-search label + label {
+    border: 0;
+    border-left: 1px solid var(--v-line);
+    border-radius: 0;
+  }
+}
+
+@media (min-width: 641px) and (max-width: 1023px) {
+  .vl-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+}
+
+/* Hero deck when there are no listings yet: honest, no stock people */
+.vl-deck-empty {
+  position: absolute;
+  inset: 8% 6%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+  padding: 28px;
+  border-radius: 28px;
+  background: var(--v-surface, #fff);
+  border: 1px solid var(--v-line, #ece3ef);
+  box-shadow: 0 30px 60px -30px rgba(31, 16, 40, 0.25);
+}
+.vl-deck-empty ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.vl-deck-empty li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--v-ink, #1f1028);
+}
+.vl-deck-empty li svg {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  padding: 9px;
+  border-radius: 50%;
+  background: rgba(229, 36, 94, 0.1);
+  color: var(--v-rose, #e5245e);
+}
+.vl-deck-empty p { margin: 0; color: var(--v-muted, #7a6b84); font-size: 0.88rem; }
+
+/* Phones: one companion card per row */
+@media (max-width: 640px) {
+  .vl-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .vl-skel { height: 380px; }
 }

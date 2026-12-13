@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useSafety } from "../../context/SafetyContext";
 import {
+  FiSearch,
   FiMapPin,
   FiShield,
   FiMessageCircle,
@@ -15,6 +16,8 @@ import {
   FiStar
 } from "react-icons/fi";
 import SubscriptionModal from "../subscription/SubscriptionModal";
+import NotificationBell from "../notifications/NotificationBell";
+import CreateMenu from "../create/CreateMenu";
 import "./Header.css";
 
 const Header = () => {
@@ -52,13 +55,19 @@ const Header = () => {
 
   const displayName = profile?.firstName
     ? `${profile.firstName} ${profile.lastName || ""}`.trim()
-    : "Manish Yadav";
+    : user?.firstName
+      ? `${user.firstName} ${user.lastName || ""}`.trim()
+      : "Member";
 
-  const displayEmail = user?.email || profile?.email || "manish123@gmail.com";
+  const displayEmail = user?.email || profile?.email || "";
 
-  const userInitials = profile?.firstName
-    ? `${profile.firstName.charAt(0)}${(profile.lastName || "").charAt(0) || profile.firstName.charAt(1) || ""}`.toUpperCase()
-    : "MY";
+  const userInitials = displayName
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0))
+    .join("")
+    .toUpperCase() || "V";
 
   const userPhoto = profile?.photos?.[0];
 
@@ -134,7 +143,19 @@ const Header = () => {
         {/* 4. RIGHT ACTIONS */}
         <div className="velora-actions">
           {isAuthenticated ? (
-            <div className="d-flex align-items-center gap-2">
+            <>
+            {/* Phones: only the activity bell up top; everything else lives in the Profile tab */}
+            <div className="d-flex d-lg-none align-items-center gap-2">
+              <Link to="/explore" className="vh-icon-btn" aria-label="Search and explore">
+                <FiSearch size={20} />
+              </Link>
+              <CreateMenu />
+              <NotificationBell />
+            </div>
+
+            {/* Laptop: unchanged icon row + profile dropdown */}
+            <div className="d-none d-lg-flex align-items-center gap-2">
+
               {/* MESSAGES */}
               <Link
                 to="/messages"
@@ -286,8 +307,12 @@ const Header = () => {
                 )}
               </div>
             </div>
+            </>
           ) : (
             <div className="d-flex align-items-center gap-2">
+              <Link to="/explore" className="vh-icon-btn d-lg-none" aria-label="Search and explore">
+                <FiSearch size={19} />
+              </Link>
               <Link to="/login" className="velora-link-login">
                 Log in
               </Link>

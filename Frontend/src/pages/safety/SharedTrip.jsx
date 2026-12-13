@@ -11,18 +11,8 @@ const SharedTrip = () => {
   useEffect(() => {
     const fetchTrip = () => {
       const active = getStored(STORAGE_KEYS.ACTIVE_SESSION, null);
-      if (active) {
-        setTrip(active);
-      } else {
-        setTrip({
-          firstName: "Kabir",
-          destination: "CyberHub, DLF Phase 2, Gurgaon",
-          status: "ACTIVE",
-          durationMinutes: 90,
-          startTime: new Date().toISOString(),
-          lastCheckIn: new Date().toISOString()
-        });
-      }
+      // no shared trip → show "invalid or expired", never a sample trip
+      setTrip(active || null);
       setLoading(false);
     };
     fetchTrip();

@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { FiHeart, FiMessageCircle } from "react-icons/fi";
 import { fetchMatchesApi, openConversationApi } from "../../services/apiService";
 import { useSocket } from "../../context/SocketContext";
+import { PLACEHOLDER_AVATAR } from "../../utils/avatar";
 
 const Matches = () => {
   const { socket } = useSocket() || {};
@@ -65,7 +66,7 @@ const Matches = () => {
               <div key={m._id || m.matchId} className="col-12 col-sm-6 col-md-4 col-lg-3">
                 <div className="app-card p-3 text-center">
                   <img
-                    src={comp.photos?.[0] || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200"}
+                    src={comp.photos?.[0] || PLACEHOLDER_AVATAR}
                     alt={comp.firstName}
                     className="rounded-circle mb-2 mx-auto"
                     style={{ width: 100, height: 100, objectFit: "cover" }}

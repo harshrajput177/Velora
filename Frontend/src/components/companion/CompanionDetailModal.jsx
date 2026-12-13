@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from "react";
 import { FiX, FiCheckCircle, FiMapPin, FiStar, FiShield, FiLock, FiBriefcase } from "react-icons/fi";
 import "./CompanionDetailModal.css";
+import Media from "../media/Media";
+import { PLACEHOLDER_AVATAR, initialsAvatar } from "../../utils/avatar";
 
-const FALLBACK_PHOTO = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600";
+const FALLBACK_PHOTO = PLACEHOLDER_AVATAR;
 
 const DEFAULT_BIO =
   "Polite, articulate and easy to talk to. A great company for dinners, coffee chats, shopping and special social occasions.";
@@ -41,7 +43,7 @@ const CompanionDetailModal = ({ show, onHide, companion, onOpenBookModal }) => {
   if (!show || !companion) return null;
 
   const photos =
-    companion.photos && companion.photos.length > 0 ? companion.photos : [FALLBACK_PHOTO];
+    companion.photos && companion.photos.length > 0 ? companion.photos : [initialsAvatar(companion.firstName) || FALLBACK_PHOTO];
   const hourlyRate = companion.hourlyRate || 599;
   const locationText = `${companion.area ? `${companion.area}, ` : ""}${companion.city || "Delhi NCR"}`;
 
@@ -66,7 +68,8 @@ const CompanionDetailModal = ({ show, onHide, companion, onOpenBookModal }) => {
         <div className="cd-scroll">
           {/* Hero */}
           <div className="cd-hero">
-            <img
+            <Media
+              mode="play"
               src={photos[activePhotoIdx] || photos[0]}
               alt={`${companion.firstName}, photo ${activePhotoIdx + 1}`}
               className="cd-hero-img"
@@ -83,7 +86,7 @@ const CompanionDetailModal = ({ show, onHide, companion, onOpenBookModal }) => {
                     aria-pressed={activePhotoIdx === idx}
                     className={`cd-thumb ${activePhotoIdx === idx ? "is-active" : ""}`}
                   >
-                    <img src={p} alt="" />
+                    <Media src={p} alt="" />
                   </button>
                 ))}
               </div>

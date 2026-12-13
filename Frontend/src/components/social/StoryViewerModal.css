@@ -95,6 +95,7 @@
 .ig-svm-header {
   position: relative;
   z-index: 10;
+  margin-bottom: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -489,3 +490,120 @@
   font-weight: 600;
   color: #ffffff;
 }
+
+/* ===== Story messages (owner, read-only) ===== */
+.ig-svm-owner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ig-svm-sheet-tabs {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ig-svm-sheet-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #a1a1aa;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ig-svm-sheet-tabs button.active {
+  background: #27272a;
+  color: #ffffff;
+}
+
+.ig-svm-reply-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.ig-svm-reply-row img {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.ig-svm-reply-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.ig-svm-reply-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.ig-svm-reply-meta strong {
+  color: #ffffff;
+  font-size: 13px;
+}
+
+.ig-svm-reply-meta span {
+  color: #71717a;
+  font-size: 12px;
+}
+
+.ig-svm-reply-body p {
+  margin: 4px 0 0;
+  padding: 8px 12px;
+  background: #27272a;
+  color: #f4f4f5;
+  font-size: 14px;
+  line-height: 1.4;
+  border-radius: 4px 14px 14px 14px;
+  overflow-wrap: anywhere;
+  display: inline-block;
+  max-width: 100%;
+}
+
+.ig-svm-readonly-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid #27272a;
+  color: #71717a;
+  font-size: 12px;
+  text-align: center;
+}
+
+.ig-svm-send-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.ig-svm-selected {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #16a34a;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.ig-svm-selected svg { fill: currentColor; }
+
+.ig-svm-selected.is-connects { background: #7c3aed; }
+.ig-svm-selected.is-connects svg { fill: none; }

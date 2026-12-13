@@ -148,14 +148,25 @@ export const fetchConversationsApi = async () => {
   return res?.data?.conversations || [];
 };
 
-export const openConversationApi = async (companionId) => {
-  const res = await api.post("/messages/conversations", { companionId });
+// `partnerId` can be a companion profile id or a member's user id.
+export const openConversationApi = async (partnerId) => {
+  const res = await api.post("/messages/conversations", { companionId: partnerId, userId: partnerId });
   return res?.data?.conversation;
+};
+
+export const fetchChatAccessApi = async (conversationId) => {
+  const res = await api.get(`/messages/conversations/${conversationId}/access`);
+  return res?.data || { canReply: false, partnerCanReply: null };
 };
 
 export const fetchMessagesApi = async (conversationId, params = {}) => {
   const res = await api.get(`/messages/conversations/${conversationId}/messages`, { params });
   return res?.data?.messages || [];
+};
+
+export const toggleSaveMessageApi = async (conversationId, messageId) => {
+  const res = await api.patch(`/messages/conversations/${conversationId}/messages/${messageId}/save`);
+  return res?.data?.message;
 };
 
 export const sendMessageApi = async (conversationId, payload) => {
@@ -231,7 +242,90 @@ export const toggleStoryLikeApi = async (storyId) => {
   return res?.data;
 };
 
+export const sendStoryReplyApi = async (storyId, text) => {
+  const res = await api.post(`/stories/${storyId}/reply`, { text });
+  return res?.data;
+};
+
 export const deleteStoryApi = async (storyId) => {
   const res = await api.delete(`/stories/${storyId}`);
   return res?.data;
+};
+
+/* ==================== SOCIAL: SEARCH / EXPLORE / BLOCK ==================== */
+export const searchPeopleApi = async (q) => {
+  const res = await api.get("/social/search", { params: { q } });
+  return res?.data?.people || [];
+};
+
+export const fetchExploreApi = async (page = 1, limit = 30) => {
+  const res = await api.get("/social/explore", { params: { page, limit } });
+  return { posts: res?.data?.posts || [], hasMore: Boolean(res?.data?.hasMore) };
+};
+
+export const fetchSocialPrefsApi = async () => {
+  const res = await api.get("/social/prefs");
+  return res?.data || { blocked: [], interested: [], notInterested: [] };
+};
+
+export const setInterestApi = async (targetId, value) => {
+  const res = await api.post(`/social/interest/${targetId}`, { value });
+  return res?.data;
+};
+
+export const blockProfileApi = async (targetId) => {
+  const res = await api.post(`/social/block/${targetId}`);
+  return res?.data;
+};
+
+export const unblockProfileApi = async (targetId) => {
+  const res = await api.delete(`/social/block/${targetId}`);
+  return res?.data;
+};
+
+export const fetchBlockedApi = async () => {
+  const res = await api.get("/social/blocked");
+  return res?.data?.people || [];
+};
+
+export const fetchPublicProfileApi = async (targetId) => {
+  const res = await api.get(`/social/profile/${targetId}`);
+  return res?.data?.profile || null;
+};
+
+/* ==================== CONNECTS ==================== */
+export const fetchConnectStatusApi = async (targetId) => {
+  const res = await api.get(`/connections/status/${targetId}`);
+  return res?.data;
+};
+
+// many profiles at once: { [id]: { status, count, connectable, userId } }
+export const fetchConnectStatusBatchApi = async (ids) => {
+  const res = await api.get("/connections/status", { params: { ids: ids.join(",") } });
+  return res?.data?.statuses || {};
+};
+
+export const sendConnectRequestApi = async (targetId) => {
+  const res = await api.post(`/connections/${targetId}`);
+  return res?.data;
+};
+
+export const acceptConnectApi = async (targetId) => {
+  const res = await api.post(`/connections/${targetId}/accept`);
+  return res?.data;
+};
+
+export const declineConnectApi = async (targetId) => {
+  const res = await api.post(`/connections/${targetId}/decline`);
+  return res?.data;
+};
+
+export const removeConnectApi = async (targetId) => {
+  const res = await api.delete(`/connections/${targetId}`);
+  return res?.data;
+};
+
+export const fetchConnectRequestsApi = async () => {
+  const res = await api.get("/connections/requests");
+  return res?.data || { requests: [], accepted: [], count: 0 };
 };

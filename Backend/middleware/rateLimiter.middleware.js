@@ -1,11 +1,12 @@
 const rateLimit = require("express-rate-limit");
 
 /**
- * General API Rate Limiter — 200 req / 15 min per IP
+ * General API Rate Limiter — 1000 req / 15 min per IP
+ * (one page of the app can make 20-40 calls: stories, posts, likes, connect status)
  */
 const generalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 200,
+  max: 1000,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -45,4 +46,49 @@ const bookingLimiter = rateLimit({
   }
 });
 
-module.exports = { generalLimiter, authLimiter, bookingLimiter };
+/**
+ * Story Message Rate Limiter — 30 req / 15 min per IP
+ */
+const storyReplyLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    statusCode: 429,
+    message: "You're sending story messages too fast. Please wait a few minutes."
+  }
+});
+
+/**
+ * Connect requests — 60 req / 15 min per IP (stops request spam)
+ */
+const connectLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    statusCode: 429,
+    message: "You're sending connect requests too fast. Please wait a few minutes."
+  }
+});
+
+/**
+ * Comments — 60 req / 15 min per IP
+ */
+const commentLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    statusCode: 429,
+    message: "You're commenting too fast. Please wait a few minutes."
+  }
+});
+
+module.exports = { generalLimiter, authLimiter, bookingLimiter, storyReplyLimiter, connectLimiter, commentLimiter };

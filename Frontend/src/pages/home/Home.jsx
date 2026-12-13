@@ -10,6 +10,8 @@ import { useAuth } from "../../context/AuthContext";
 import { useSocket } from "../../context/SocketContext";
 import { toast } from "../../utils/toast";
 import confetti from "canvas-confetti";
+import Media from "../../components/media/Media";
+import { firstPhoto } from "../../utils/media";
 import "./home.css";
 import {
   FiShield, FiMapPin, FiLock, FiArrowRight, FiCheckCircle,
@@ -71,33 +73,6 @@ const safety = [
 ];
 
 // Hero fanned card deck preview (aap apni brand images laga sakte ho)
-const showcaseCards = [
-  {
-    name: "Riya, 23",
-    city: "Gurgaon",
-    tag: "Coffee & Events",
-    price: "₹1,499/hr",
-    rating: "4.9",
-    img: "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=500&q=80"
-  },
-  {
-    name: "Aarav, 25",
-    city: "South Delhi",
-    tag: "Wedding Plus-One",
-    price: "₹1,299/hr",
-    rating: "4.8",
-    img: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=500&q=80"
-  },
-  {
-    name: "Meera, 24",
-    city: "Noida",
-    tag: "Fine Dining",
-    price: "₹1,699/hr",
-    rating: "5.0",
-    img: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=500&q=80"
-  }
-];
-
 const signatureExperiences = [
   {
     id: "coffee",
@@ -107,7 +82,6 @@ const signatureExperiences = [
     duration: "1.5 – 2.5 hrs",
     vibe: "Relaxed & Warm",
     venues: ["Blue Tokai, Saket", "Di Ghent, Gurgaon", "Khan Market"],
-    quote: "“Felt like catching up with an old friend — zero awkwardness.” — Kabir R.",
     img: "https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&w=900&q=80"
   },
   {
@@ -118,7 +92,6 @@ const signatureExperiences = [
     duration: "2 – 3 hrs",
     vibe: "Classy & Articulate",
     venues: ["Olive Bar, Mehrauli", "CyberHub Social", "Aerocity"],
-    quote: "“Ananya was warm, poised, and made the whole evening effortless.” — Rohan M.",
     img: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=900&q=80"
   },
   {
@@ -129,7 +102,6 @@ const signatureExperiences = [
     duration: "3 hrs",
     vibe: "Fun & Easygoing",
     venues: ["PVR Director's Cut", "Select Citywalk", "Ambience Mall"],
-    quote: "“Best weekend movie plan I’ve had in months!” — Priya S.",
     img: "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=900&q=80"
   },
   {
@@ -140,7 +112,6 @@ const signatureExperiences = [
     duration: "2 – 4 hrs",
     vibe: "Trendy & Honest",
     venues: ["DLF Emporio", "DLF Mall of India", "Promenade Vasant Kunj"],
-    quote: "“Helped me pick my entire wedding wardrobe in two hours.” — Vikram S.",
     img: "https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=900&q=80"
   },
   {
@@ -151,7 +122,6 @@ const signatureExperiences = [
     duration: "3 – 5 hrs",
     vibe: "Elegant & Social",
     venues: ["Chhatarpur Farms", "Taj Palace", "The Leela Ambience"],
-    quote: "“Everyone at the reception thought we’d known each other for years.” — Aarav K.",
     img: "https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=900&q=80"
   }
 ];
@@ -235,6 +205,27 @@ const Home = () => {
   }, [companions, gender, area, onlyLive, sort]);
 
   const liveCount = companions.filter((c) => c.availableNow).length;
+
+  // Hero cards show real people only: the first three listings with a photo
+  const deckCards = useMemo(
+    () =>
+      companions
+        .map((c) => ({ c, img: firstPhoto(c.photos) }))
+        .filter((x) => x.img)
+        .slice(0, 3)
+        .map(({ c, img }) => ({
+          key: c.id || c._id,
+          id: c.id || c._id,
+          name: `${c.firstName || "Member"}${c.age ? `, ${c.age}` : ""}`,
+          city: c.area || c.city || "",
+          tag: c.occupation || (c.interests || [])[0] || "",
+          price: c.hourlyRate ? `₹${Number(c.hourlyRate).toLocaleString("en-IN")}/hr` : "",
+          rating: c.rating ? Number(c.rating).toFixed(1) : "",
+          verified: Boolean(c.idProofVerified || c.isVerified || c.verified),
+          img
+        })),
+    [companions]
+  );
   const toList = () => document.getElementById("vl-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
   const onSearch = (e) => {
     e.preventDefault();
@@ -255,25 +246,31 @@ const Home = () => {
           <div className="vl-hero-copy">
             <div className="vl-live vl-anim-1">
               <span className="vl-dot vl-dot-pulse" />
-              {loading ? "Checking live availability…" : `${liveCount} verified companions live in Delhi NCR`}
+              {loading
+                ? "Checking live availability…"
+                : liveCount > 0
+                ? `${liveCount} verified ${liveCount === 1 ? "companion" : "companions"} live in Delhi NCR`
+                : "Verified companions across Delhi NCR"}
             </div>
 
             <h1 className="vl-anim-2">
-              Never go solo again. <br />
-              <span>Rent a verified BF or GF.</span>
+              Find a verified BF&nbsp;or&nbsp;GF. <br />
+              <span>Meet your perfect partner today.</span>
             </h1>
 
             <p className="vl-sub vl-anim-3">
-              Book a charming, ID-verified companion for weddings, coffee dates, movie nights, or city outings.
-              100% platonic, public venues only.
+              Need a partner for a wedding, coffee date, movie night or family function? Choose an ID-verified
+              boyfriend or girlfriend, pick a time and meet in a safe public place. 100% platonic, pay at the
+              meetup.
             </p>
 
-            {/* Quick Role Switcher */}
-            <div className="vl-role-tabs vl-anim-3" role="tablist" aria-label="Quick select companion">
+            {/* Outing ticket: who + occasion + where */}
+            <div className="vl-ticket vl-anim-4">
+            <div className="vl-role-tabs" role="tablist" aria-label="Quick select companion">
               {[
-                ["ALL", "All Companions"],
-                ["FEMALE", "Rent a Girlfriend"],
-                ["MALE", "Rent a Boyfriend"]
+                ["ALL", "Everyone"],
+                ["FEMALE", "Girlfriend"],
+                ["MALE", "Boyfriend"]
               ].map(([val, label]) => (
                 <button
                   key={val}
@@ -288,7 +285,7 @@ const Home = () => {
               ))}
             </div>
 
-            <form className="vl-search vl-anim-4" onSubmit={onSearch}>
+            <form className="vl-search" onSubmit={onSearch}>
               <label>
                 <span>Occasion</span>
                 <select value={occasion} onChange={(e) => setOccasion(e.target.value)}>
@@ -304,9 +301,10 @@ const Home = () => {
                 </select>
               </label>
               <button type="submit" className="vl-btn">
-                Explore now <FiArrowRight />
+                Find companions <FiArrowRight />
               </button>
             </form>
+            </div>
 
             <ul className="vl-assure vl-anim-5">
               <li><FiShield /> Govt. ID verified</li>
@@ -323,22 +321,37 @@ const Home = () => {
           {/* Right Side: Unique Fanned Companion Card Deck */}
           <div className="vl-deck-wrap vl-anim-media" aria-hidden="true">
             <div className="vl-deck">
-              {showcaseCards.map((card, idx) => (
-                <div key={card.name} className={`vl-deck-card vl-deck-${idx + 1}`} onClick={toList}>
-                  <img src={card.img} alt={card.name} loading="eager" />
-                  <div className="vl-deck-top">
-                    <span className="vl-deck-ver"><FiCheck size={11} /> Verified</span>
-                    <span className="vl-deck-rate"><FiStar size={11} /> {card.rating}</span>
-                  </div>
-                  <div className="vl-deck-info">
-                    <div className="vl-deck-row">
-                      <strong>{card.name}</strong>
-                      <span className="vl-deck-price">{card.price}</span>
+              {deckCards.length > 0 ? (
+                deckCards.map((card, idx) => (
+                  <div
+                    key={card.key}
+                    className={`vl-deck-card vl-deck-${idx + 1}`}
+                    onClick={() => navigate(`/companion/${card.id}`)}
+                  >
+                    <Media src={card.img} alt={card.name} loading="eager" />
+                    <div className="vl-deck-top">
+                      {card.verified && <span className="vl-deck-ver"><FiCheck size={11} /> Verified</span>}
+                      {card.rating && <span className="vl-deck-rate"><FiStar size={11} /> {card.rating}</span>}
                     </div>
-                    <p>{card.city} • {card.tag}</p>
+                    <div className="vl-deck-info">
+                      <div className="vl-deck-row">
+                        <strong>{card.name}</strong>
+                        {card.price && <span className="vl-deck-price">{card.price}</span>}
+                      </div>
+                      <p>{[card.city, card.tag].filter(Boolean).join(" • ")}</p>
+                    </div>
                   </div>
+                ))
+              ) : (
+                <div className="vl-deck-empty">
+                  <ul>
+                    <li><FiShield size={18} /> Every profile is ID-verified</li>
+                    <li><FiMapPin size={18} /> Meet only in public places</li>
+                    <li><FiLock size={18} /> 100% platonic, your terms</li>
+                  </ul>
+                  {!loading && <p>New companions are joining. Check back soon.</p>}
                 </div>
-              ))}
+              )}
             </div>
 
             <div className="vl-float-pill">
@@ -524,8 +537,6 @@ const Home = () => {
                 ))}
               </div>
 
-              <p className="vl-exp-quote">{activeExp.quote}</p>
-
               <button
                 type="button"
                 className="vl-btn vl-exp-cta"
@@ -543,7 +554,7 @@ const Home = () => {
         <div className="vl-wrap">
           <div className="vl-sec-head">
             <span className="vl-eyebrow">Simple 3-step booking</span>
-            <h2 className="vl-h2">How renting a companion works</h2>
+            <h2 className="vl-h2">How meeting a companion works</h2>
           </div>
           <ol className="vl-steps">
             {steps.map(([t, d], i) => (

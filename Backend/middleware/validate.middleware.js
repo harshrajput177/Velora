@@ -28,18 +28,25 @@ const validators = {
    * Auth
    */
   register: (req) => {
-    const { email, password, role } = req.body;
+    const { email, username, password, role } = req.body;
     const errs = [];
     if (!email || !/^\S+@\S+\.\S+$/.test(email)) errs.push("Valid email is required.");
+    if (username !== undefined && String(username).trim() !== "") {
+      const cleanU = String(username).replace(/^@/, "").trim().toLowerCase();
+      if (!/^[a-z0-9._]{3,30}$/.test(cleanU)) {
+        errs.push("Username must be 3-30 characters (letters, numbers, . or _).");
+      }
+    }
     if (!password || password.length < 6) errs.push("Password must be at least 6 characters.");
     if (role && !["CLIENT", "COMPANION"].includes(role)) errs.push("Role must be CLIENT or COMPANION.");
     return errs;
   },
 
   login: (req) => {
-    const { email, password } = req.body;
+    const { email, identifier, username, password } = req.body;
+    const loginKey = identifier || email || username;
     const errs = [];
-    if (!email) errs.push("Email is required.");
+    if (!loginKey || !String(loginKey).trim()) errs.push("Email or username is required.");
     if (!password) errs.push("Password is required.");
     return errs;
   },

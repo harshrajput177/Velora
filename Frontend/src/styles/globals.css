@@ -243,3 +243,57 @@ a {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
 }
+
+/* =========================================================
+   VELORA 2.0 — global polish
+   ========================================================= */
+body {
+  background-color: var(--v-paper);
+  color: var(--v-ink);
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--v-blush-2);
+  color: var(--v-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--v-rose);
+  outline-offset: 2px;
+}
+
+button:not(:disabled):active,
+.btn:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+img {
+  -webkit-user-drag: none;
+}
+
+@keyframes vHeartPop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.35); }
+  65% { transform: scale(0.92); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* fields that draw their own focus ring don't need the outline too */
+.auth-input:focus-visible,
+.auth-select:focus-visible,
+.discover-search-input:focus-visible,
+.bm-input:focus-visible,
+.cp-field input:focus-visible,
+.vl-search select:focus-visible {
+  outline: none;
+}

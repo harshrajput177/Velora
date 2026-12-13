@@ -311,3 +311,148 @@
   }
 }
 
+
+/* =========================================================
+   VELORA 2.0 — Discover
+   ========================================================= */
+.discover-page-container {
+  max-width: 1240px;
+  padding-bottom: 120px;
+}
+
+.discover-title {
+  font-family: var(--v-font-display);
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: var(--v-ink);
+  margin-bottom: 10px;
+}
+
+.discover-sub {
+  color: var(--v-ink-2);
+  font-size: 0.98rem;
+  max-width: 52ch;
+}
+
+.discover-search-wrap {
+  background: var(--v-surface);
+  border: 1px solid var(--v-line);
+  border-radius: var(--v-r-full);
+  box-shadow: var(--v-sh-1);
+  transition: box-shadow 0.25s var(--v-ease), border-color 0.2s ease;
+}
+
+.discover-search-wrap:focus-within {
+  border-color: var(--v-ink);
+  box-shadow: 0 0 0 4px var(--v-blush);
+}
+
+.discover-search-input {
+  background: transparent;
+  border: 0;
+  color: var(--v-ink);
+  font-weight: 500;
+}
+
+.discover-search-input:focus {
+  box-shadow: none;
+  border: 0;
+}
+
+.discover-search-icon { color: var(--v-muted); }
+
+.discover-select,
+.btn-filter-pill {
+  background: var(--v-surface);
+  border: 1px solid var(--v-line);
+  color: var(--v-ink);
+  font-weight: 600;
+  border-radius: var(--v-r-full);
+  box-shadow: none;
+}
+
+.discover-select:hover,
+.discover-select:focus,
+.btn-filter-pill:hover {
+  border-color: var(--v-line-strong);
+  background: var(--v-surface);
+  color: var(--v-ink);
+}
+
+.btn-filter-pill.is-active {
+  background: var(--v-ink);
+  border-color: var(--v-ink);
+  color: #fff;
+}
+
+.btn-quick-avail {
+  background: var(--v-mint-soft);
+  border-color: transparent;
+  color: var(--v-mint);
+}
+
+.btn-quick-avail:hover {
+  background: var(--v-mint);
+  border-color: var(--v-mint);
+  color: #fff;
+}
+
+.discover-subbar {
+  border-bottom: 1px solid var(--v-line);
+  padding-bottom: 14px;
+  margin-bottom: 22px;
+}
+
+.discover-count-text { color: var(--v-muted); }
+.discover-count-text strong { color: var(--v-ink); }
+
+.discover-view-toggle {
+  background: var(--v-tint);
+  border: 0;
+  border-radius: var(--v-r-full);
+}
+
+.view-toggle-btn {
+  border-radius: var(--v-r-full);
+  color: var(--v-muted);
+}
+
+.view-toggle-btn.is-active {
+  background: var(--v-surface);
+  color: var(--v-ink);
+  box-shadow: var(--v-sh-1);
+}
+
+.discover-empty-card {
+  background: var(--v-surface);
+  border: 1.5px dashed var(--v-line-strong);
+  border-radius: var(--v-r-xl);
+  box-shadow: none;
+}
+
+.btn-reset-filters {
+  background: var(--v-ink);
+  border-radius: var(--v-r-full);
+}
+
+.btn-reset-filters:hover { background: var(--v-rose); }
+
+.velora-skel-card {
+  border-radius: var(--v-r-lg);
+  border: 1px solid var(--v-line);
+  overflow: hidden;
+  background: var(--v-surface);
+}
+
+@media (max-width: 600px) {
+  .discover-page-container { padding-top: 18px; }
+  .discover-title { font-size: 2rem; }
+  .discover-sub { font-size: 0.9rem; }
+  .discover-header-wrap { margin-bottom: 18px; }
+  .discover-filter-bar {
+    margin: 0 -16px;
+    padding: 0 16px 4px;
+  }
+}

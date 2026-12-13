@@ -47,7 +47,7 @@ const companionSchema = new mongoose.Schema(
     },
     bio: {
       type: String,
-      required: [true, "Bio is required"],
+      default: "",
       maxlength: [1000, "Bio cannot exceed 1000 characters"]
     },
     occupation: {

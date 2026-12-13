@@ -28,6 +28,10 @@ import CompanionProfile from "../pages/companion/CompanionProfile";
 
 
 import { useAuth } from "../context/AuthContext";
+import Explore from "../pages/explore/Explore";
+import BlockedAccounts from "../pages/social/BlockedAccounts";
+import ConnectRequests from "../pages/social/ConnectRequests";
+import MemberProfile from "../pages/member/MemberProfile";
 
 const ProtectedRoute = ({ children }) => {
   const { isAuthenticated, loading } = useAuth();
@@ -45,6 +49,8 @@ const AppRoutes = () => {
         <Route path="discover" element={<Discover />} />
         <Route path="available-now" element={<AvailableNow />} />
         <Route path="companion/:id" element={<CompanionProfile />} />
+        <Route path="explore" element={<Explore />} />
+        <Route path="u/:targetId" element={<MemberProfile />} />
         
         {/* Public Informational & Policy Pages */}
         <Route path="how-it-works" element={<HowItWorks />} />
@@ -66,6 +72,8 @@ const AppRoutes = () => {
         <Route path="messages" element={<ProtectedRoute><Messages /></ProtectedRoute>} />
         <Route path="safety" element={<ProtectedRoute><SafetyCenter /></ProtectedRoute>} />
         <Route path="profile" element={<ProtectedRoute><MyProfile /></ProtectedRoute>} />
+        <Route path="blocked" element={<ProtectedRoute><BlockedAccounts /></ProtectedRoute>} />
+        <Route path="connects" element={<ProtectedRoute><ConnectRequests /></ProtectedRoute>} />
         
         {/* Companion & Admin Portals */}
         <Route path="companion/dashboard" element={<ProtectedRoute><CompanionDashboard /></ProtectedRoute>} />

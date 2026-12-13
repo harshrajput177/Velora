@@ -8,6 +8,7 @@ const asyncHandler = require("../utils/asyncHandler");
 const { ROLES } = require("../config/constants");
 const { ensureCloudinaryUrl } = require("../services/cloudinaryService");
 const { emitEvent } = require("../socket");
+const { companionVisibilityFilter, companionKeys, isBlockedBetween } = require("../utils/social");
 const {
   syncMissingUsersToCompanions,
   resolveCompanionById
@@ -54,8 +55,7 @@ const getAllCompanions = asyncHandler(async (req, res) => {
     sortBy = "rating"
   } = req.query;
 
-  const filter = {};
-  if (req.user?._id) filter.user = { $ne: req.user._id };
+  const filter = { ...(await companionVisibilityFilter(req.user)) };
   if (gender && gender !== "ALL") filter.gender = gender.toUpperCase();
   if (area && area !== "ALL") filter.area = { $regex: area, $options: "i" };
   if (availableNow === "true") filter.availableNow = true;
@@ -113,8 +113,7 @@ const getAllCompanions = asyncHandler(async (req, res) => {
 const getAvailableNow = asyncHandler(async (req, res) => {
   await syncMissingUsersToCompanions();
 
-  const filter = { availableNow: true };
-  if (req.user?._id) filter.user = { $ne: req.user._id };
+  const filter = { availableNow: true, ...(await companionVisibilityFilter(req.user)) };
 
   const rawCompanions = await Companion.find(filter)
     .sort({ rating: -1 })
@@ -137,6 +136,11 @@ const getCompanionById = asyncHandler(async (req, res) => {
   const raw = companionDoc ? companionDoc.toObject() : null;
 
   if (!raw) {
+    throw ApiError.notFound(`Companion with id '${id}' not found.`);
+  }
+
+  // a blocked profile looks like it doesn't exist, both ways
+  if (await isBlockedBetween(req.user, companionKeys(raw))) {
     throw ApiError.notFound(`Companion with id '${id}' not found.`);
   }
 
@@ -282,7 +286,7 @@ const deletePhoto = asyncHandler(async (req, res) => {
 const getCompanionMoments = asyncHandler(async (req, res) => {
   await syncMissingUsersToCompanions();
 
-  const filter = req.user?._id ? { user: { $ne: req.user._id } } : {};
+  const filter = await companionVisibilityFilter(req.user);
   const companions = await Companion.find(filter)
     .sort({ availableNow: -1, updatedAt: -1 })
     .limit(16)
@@ -430,6 +434,44 @@ const getPhotoInteractions = asyncHandler(async (req, res) => {
   );
 });
 
+const mongoose = require("mongoose");
+const isObjectId = (v) => mongoose.Types.ObjectId.isValid(String(v || "")) && /^[a-f\d]{24}$/i.test(String(v));
+
+/**
+ * Runs an upsert on a photo's interaction doc. Two people acting on a photo that
+ * has no doc yet can both try to insert it; the unique index lets one win and
+ * the other retries as a normal update.
+ */
+const upsertInteraction = async (filter, update) => {
+  const opts = { upsert: true, returnDocument: "after", setDefaultsOnInsert: true };
+  try {
+    return await PhotoInteraction.findOneAndUpdate(filter, update, opts).lean();
+  } catch (err) {
+    if (err?.code !== 11000) throw err;
+    return PhotoInteraction.findOneAndUpdate(filter, update, { ...opts, upsert: false }).lean();
+  }
+};
+
+/**
+ * Sends the fresh counts to everyone (without anyone's personal "liked by me",
+ * which each app works out from the `likes` list) and returns the caller's view.
+ */
+const publishInteraction = async (doc, userId) => {
+  const [mine, shared] = await Promise.all([
+    serializeInteractionsBatch([doc], userId),
+    serializeInteractionsBatch([doc], null)
+  ]);
+  emitEvent("photo:updated", shared[0]);
+  return mine[0];
+};
+
+const assertPhotoOnProfile = (companion, photoUrl) => {
+  if (!photoUrl) throw ApiError.badRequest("photoUrl is required.");
+  if (!Array.isArray(companion.photos) || !companion.photos.includes(photoUrl)) {
+    throw ApiError.notFound("Photo not found on this profile.");
+  }
+};
+
 /** -------------------------------------------------------------------
  * POST /api/v1/companions/:id/photos/like
  * Protected. Toggles like on a specific companion photo.
@@ -437,36 +479,27 @@ const getPhotoInteractions = asyncHandler(async (req, res) => {
 const togglePhotoLike = asyncHandler(async (req, res) => {
   const companion = await findCompanionByIdOrCustom(req.params.id);
   if (!companion) throw ApiError.notFound("Companion not found.");
+  if (await isBlockedBetween(req.user, companionKeys(companion))) {
+    throw ApiError.forbidden("You can't interact with this profile.");
+  }
 
   const photoUrl = String(req.body?.photoUrl || "").trim();
-  if (!photoUrl) throw ApiError.badRequest("photoUrl is required.");
+  assertPhotoOnProfile(companion, photoUrl);
 
-  if (!Array.isArray(companion.photos) || !companion.photos.includes(photoUrl)) {
-    throw ApiError.notFound("Photo not found on this profile.");
-  }
+  const key = { companion: companion._id, photoUrl };
+  const uid = req.user._id;
 
-  let doc = await PhotoInteraction.findOne({ companion: companion._id, photoUrl });
+  // already liked → unlike; otherwise like (each step is a single atomic write)
+  let doc = await PhotoInteraction.findOneAndUpdate(
+    { ...key, likes: uid },
+    { $pull: { likes: uid } },
+    { returnDocument: "after" }
+  ).lean();
   if (!doc) {
-    doc = await PhotoInteraction.create({
-      companion: companion._id,
-      photoUrl,
-      likes: [req.user._id],
-      comments: [],
-    });
-  } else {
-    const uid = String(req.user._id);
-    const alreadyLiked = doc.likes.some((id) => String(id) === uid);
-    if (alreadyLiked) {
-      doc.likes = doc.likes.filter((id) => String(id) !== uid);
-    } else {
-      doc.likes.push(req.user._id);
-    }
-    await doc.save();
+    doc = await upsertInteraction(key, { $addToSet: { likes: uid }, $setOnInsert: { comments: [] } });
   }
 
-  const [payload] = await serializeInteractionsBatch([doc.toObject ? doc.toObject() : doc], req.user._id);
-  emitEvent("photo:updated", payload);
-
+  const payload = await publishInteraction(doc, uid);
   return ApiResponse.ok(res, { interaction: payload }, "Photo like updated.");
 });
 
@@ -477,17 +510,16 @@ const togglePhotoLike = asyncHandler(async (req, res) => {
 const addPhotoComment = asyncHandler(async (req, res) => {
   const companion = await findCompanionByIdOrCustom(req.params.id);
   if (!companion) throw ApiError.notFound("Companion not found.");
+  if (await isBlockedBetween(req.user, companionKeys(companion))) {
+    throw ApiError.forbidden("You can't interact with this profile.");
+  }
 
   const photoUrl = String(req.body?.photoUrl || "").trim();
-  const text = String(req.body?.text || "").trim();
+  const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
   const replyToInput = req.body?.replyTo;
-  if (!photoUrl) throw ApiError.badRequest("photoUrl is required.");
   if (!text) throw ApiError.badRequest("Comment text cannot be empty.");
   if (text.length > 500) throw ApiError.badRequest("Comment cannot exceed 500 characters.");
-
-  if (!Array.isArray(companion.photos) || !companion.photos.includes(photoUrl)) {
-    throw ApiError.notFound("Photo not found on this profile.");
-  }
+  assertPhotoOnProfile(companion, photoUrl);
 
   const userName =
     req.user.firstName ||
@@ -495,45 +527,34 @@ const addPhotoComment = asyncHandler(async (req, res) => {
     "Velora Member";
   const userPhoto = req.user.photos?.[0] || "";
 
-  let doc = await PhotoInteraction.findOne({ companion: companion._id, photoUrl });
+  const commentId = new mongoose.Types.ObjectId();
   const newComment = {
+    _id: commentId,
     user: req.user._id,
     userName,
     userPhoto,
     text,
     likes: [],
-    replyTo:
-      replyToInput?.userName
-        ? {
-            commentId: replyToInput.commentId || null,
-            userName: String(replyToInput.userName).slice(0, 80),
-          }
-        : undefined,
-    createdAt: new Date(),
+    replyTo: replyToInput?.userName
+      ? {
+          commentId: isObjectId(replyToInput.commentId) ? replyToInput.commentId : null,
+          userName: String(replyToInput.userName).slice(0, 80)
+        }
+      : undefined,
+    createdAt: new Date()
   };
 
-  if (!doc) {
-    doc = await PhotoInteraction.create({
-      companion: companion._id,
-      photoUrl,
-      likes: [],
-      comments: [newComment],
-    });
-  } else {
-    doc.comments.push(newComment);
-    await doc.save();
-  }
-
-  const [payload] = await serializeInteractionsBatch([doc.toObject ? doc.toObject() : doc], req.user._id);
-  const savedComment = payload.comments[payload.comments.length - 1];
-
-  emitEvent("photo:updated", payload);
-
-  return ApiResponse.created(
-    res,
-    { interaction: payload, comment: savedComment },
-    "Comment added."
+  const doc = await upsertInteraction(
+    { companion: companion._id, photoUrl },
+    { $push: { comments: newComment }, $setOnInsert: { likes: [] } }
   );
+
+  const payload = await publishInteraction(doc, req.user._id);
+  const savedComment =
+    payload.comments.find((c) => String(c._id) === String(commentId)) ||
+    payload.comments[payload.comments.length - 1];
+
+  return ApiResponse.created(res, { interaction: payload, comment: savedComment }, "Comment added.");
 });
 
 /** -------------------------------------------------------------------
@@ -543,30 +564,33 @@ const addPhotoComment = asyncHandler(async (req, res) => {
 const toggleCommentLike = asyncHandler(async (req, res) => {
   const companion = await findCompanionByIdOrCustom(req.params.id);
   if (!companion) throw ApiError.notFound("Companion not found.");
+  if (await isBlockedBetween(req.user, companionKeys(companion))) {
+    throw ApiError.forbidden("You can't interact with this profile.");
+  }
 
   const { commentId } = req.params;
+  if (!isObjectId(commentId)) throw ApiError.notFound("Comment not found.");
   const photoUrl = String(req.body?.photoUrl || "").trim();
   if (!photoUrl) throw ApiError.badRequest("photoUrl is required.");
 
-  const doc = await PhotoInteraction.findOne({ companion: companion._id, photoUrl });
-  if (!doc) throw ApiError.notFound("Photo interactions not found.");
+  const key = { companion: companion._id, photoUrl };
+  const uid = req.user._id;
 
-  const comment = doc.comments.id(commentId);
-  if (!comment) throw ApiError.notFound("Comment not found.");
-
-  const uid = String(req.user._id);
-  const alreadyLiked = (comment.likes || []).some((id) => String(id) === uid);
-  if (alreadyLiked) {
-    comment.likes = comment.likes.filter((id) => String(id) !== uid);
-  } else {
-    comment.likes = comment.likes || [];
-    comment.likes.push(req.user._id);
+  let doc = await PhotoInteraction.findOneAndUpdate(
+    { ...key, comments: { $elemMatch: { _id: commentId, likes: uid } } },
+    { $pull: { "comments.$.likes": uid } },
+    { returnDocument: "after" }
+  ).lean();
+  if (!doc) {
+    doc = await PhotoInteraction.findOneAndUpdate(
+      { ...key, "comments._id": commentId },
+      { $addToSet: { "comments.$.likes": uid } },
+      { returnDocument: "after" }
+    ).lean();
   }
+  if (!doc) throw ApiError.notFound("Comment not found.");
 
-  await doc.save();
-  const [payload] = await serializeInteractionsBatch([doc.toObject ? doc.toObject() : doc], req.user._id);
-  emitEvent("photo:updated", payload);
-
+  const payload = await publishInteraction(doc, uid);
   return ApiResponse.ok(res, { interaction: payload }, "Comment like updated.");
 });
 
@@ -579,13 +603,16 @@ const deletePhotoComment = asyncHandler(async (req, res) => {
   if (!companion) throw ApiError.notFound("Companion not found.");
 
   const { commentId } = req.params;
+  if (!isObjectId(commentId)) throw ApiError.notFound("Comment not found.");
   const photoUrl = String(req.body?.photoUrl || req.query?.photoUrl || "").trim();
   if (!photoUrl) throw ApiError.badRequest("photoUrl is required.");
 
-  const doc = await PhotoInteraction.findOne({ companion: companion._id, photoUrl });
-  if (!doc) throw ApiError.notFound("Photo interactions not found.");
-
-  const comment = doc.comments.id(commentId);
+  const key = { companion: companion._id, photoUrl };
+  const existing = await PhotoInteraction.findOne(
+    { ...key, "comments._id": commentId },
+    { "comments.$": 1 }
+  ).lean();
+  const comment = existing?.comments?.[0];
   if (!comment) throw ApiError.notFound("Comment not found.");
 
   const isCommentAuthor = String(comment.user) === String(req.user._id);
@@ -594,12 +621,14 @@ const deletePhotoComment = asyncHandler(async (req, res) => {
     throw ApiError.forbidden("You can only delete your own comments or comments on your posts.");
   }
 
-  comment.deleteOne();
-  await doc.save();
+  const doc = await PhotoInteraction.findOneAndUpdate(
+    key,
+    { $pull: { comments: { _id: commentId } } },
+    { returnDocument: "after" }
+  ).lean();
+  if (!doc) throw ApiError.notFound("Photo interactions not found.");
 
-  const [payload] = await serializeInteractionsBatch([doc.toObject ? doc.toObject() : doc], req.user._id);
-  emitEvent("photo:updated", payload);
-
+  const payload = await publishInteraction(doc, req.user._id);
   return ApiResponse.ok(res, { interaction: payload }, "Comment deleted.");
 });
 

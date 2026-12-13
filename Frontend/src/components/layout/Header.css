@@ -644,3 +644,217 @@
     width: min(275px, calc(100vw - 20px));
   }
 }
+
+/* =========================================================
+   VELORA 2.0 — header
+   ========================================================= */
+.velora-navbar-wrapper {
+  background: rgba(250, 247, 251, 0.82);
+  backdrop-filter: saturate(160%) blur(18px);
+  -webkit-backdrop-filter: saturate(160%) blur(18px);
+  border-bottom: 1px solid var(--v-line);
+  box-shadow: none;
+}
+
+.velora-navbar-container {
+  height: 68px;
+  max-width: 1240px;
+}
+
+.velora-logo-mark {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--v-rose);
+  font-family: var(--v-font-display);
+  font-weight: 800;
+  font-size: 1.15rem;
+  box-shadow: var(--v-sh-rose);
+  transform: rotate(-6deg);
+  transition: transform 0.35s var(--v-spring);
+}
+
+.velora-brand:hover .velora-logo-mark {
+  transform: rotate(0deg) scale(1.04);
+}
+
+.velora-logo-text span:first-child {
+  font-family: var(--v-font-display);
+  font-weight: 800;
+  font-size: 1.3rem;
+  letter-spacing: 0.01em;
+  color: var(--v-ink);
+}
+
+.velora-logo-text .badge-18 {
+  background: var(--v-ink);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.6rem;
+  padding: 2px 5px;
+}
+
+.velora-location-pill {
+  background: var(--v-surface);
+  border: 1px solid var(--v-line);
+  color: var(--v-ink);
+  box-shadow: var(--v-sh-1);
+}
+
+.velora-location-pill:hover {
+  border-color: var(--v-line-strong);
+  background: var(--v-surface);
+}
+
+.velora-location-icon {
+  color: var(--v-rose);
+}
+
+.velora-nav-links {
+  gap: 4px;
+}
+
+.velora-nav-item {
+  position: relative;
+  color: var(--v-ink-2);
+  font-weight: 600;
+  background: transparent;
+  border-radius: var(--v-r-full);
+  padding: 8px 14px;
+}
+
+.velora-nav-item:hover {
+  background: var(--v-tint);
+  color: var(--v-ink);
+}
+
+.velora-nav-item.active {
+  background: transparent;
+  color: var(--v-ink);
+  box-shadow: none;
+}
+
+.velora-nav-item.active::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: var(--v-rose);
+}
+
+.velora-nav-item.active .velora-nav-icon,
+.velora-nav-item:hover .velora-nav-icon {
+  color: var(--v-rose);
+}
+
+.velora-link-login {
+  color: var(--v-ink);
+  font-weight: 700;
+}
+
+.velora-btn-join {
+  background: var(--v-rose);
+  border-radius: var(--v-r-full);
+  box-shadow: var(--v-sh-rose);
+  font-weight: 700;
+  transition: transform 0.2s var(--v-ease), background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.velora-btn-join:hover {
+  background: var(--v-rose-d);
+  transform: translateY(-1px);
+}
+
+.header-icon-btn {
+  border-color: var(--v-line);
+  background: var(--v-surface);
+  color: var(--v-ink-2);
+}
+
+.header-icon-btn:hover {
+  border-color: var(--v-line-strong);
+  color: var(--v-rose);
+}
+
+.velora-profile-popover {
+  border: 1px solid var(--v-line);
+  border-radius: var(--v-r-lg);
+  box-shadow: var(--v-sh-2);
+  transform-origin: top right;
+  animation: vPopIn 0.22s var(--v-ease);
+}
+
+@keyframes vPopIn {
+  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (max-width: 575.98px) {
+  .velora-navbar-container {
+    height: 60px;
+  }
+  .velora-logo-mark {
+    width: 32px;
+    height: 32px;
+    font-size: 1rem;
+  }
+  .velora-logo-text span:first-child {
+    font-size: 1.15rem;
+  }
+  .velora-btn-join {
+    padding: 8px 14px;
+    font-size: 0.82rem;
+  }
+}
+
+.velora-navbar-wrapper { padding: 0 16px; }
+
+@media (min-width: 768px) {
+  .velora-navbar-wrapper { padding: 0 24px; }
+}
+
+@media (max-width: 575.98px) {
+  .velora-navbar-wrapper { padding: 0 12px; }
+  .velora-actions { gap: 4px; }
+  .velora-link-login { padding: 8px 10px; }
+}
+
+/* mobile header icon (search) — same footprint as the bell */
+.vh-icon-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--v-line);
+  background: var(--v-surface);
+  color: var(--v-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vh-icon-btn:hover { border-color: var(--v-line-strong); }
+
+@media (max-width: 380px) {
+  .velora-navbar-container .vh-icon-btn,
+  .velora-navbar-container .vc-plus,
+  .velora-navbar-container .vn-bell { width: 36px; height: 36px; }
+  .velora-logo-text .badge-18 { display: none; }
+}
+
+/* narrow phones: make room for search + Log in + Join */
+@media (max-width: 420px) {
+  .velora-logo-text .badge-18 { display: none; }
+  .velora-brand { gap: 8px; }
+  .vh-icon-btn { width: 36px; height: 36px; }
+  .velora-link-login { padding: 8px 6px; }
+  .velora-btn-join { padding: 8px 12px; }
+}
+
+@media (max-width: 374px) {
+  .velora-logo-text { display: none; }
+}

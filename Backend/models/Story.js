@@ -24,6 +24,38 @@ const viewerSchema = new mongoose.Schema(
   { _id: false }
 );
 
+// One-way story messages (Instagram-style). The story owner can read them but
+// cannot reply from here — two-way chat needs a subscription.
+const replySchema = new mongoose.Schema(
+  {
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true
+    },
+    userName: {
+      type: String,
+      trim: true,
+      default: "Member"
+    },
+    userPhoto: {
+      type: String,
+      default: ""
+    },
+    text: {
+      type: String,
+      trim: true,
+      required: [true, "Message cannot be empty"],
+      maxlength: [300, "Message cannot exceed 300 characters"]
+    },
+    sentAt: {
+      type: Date,
+      default: Date.now
+    }
+  },
+  { _id: true }
+);
+
 const storySchema = new mongoose.Schema(
   {
     user: {
@@ -39,7 +71,7 @@ const storySchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ["image", "text"],
+      enum: ["image", "video", "text"],
       default: "image"
     },
     mediaUrl: {
@@ -64,6 +96,22 @@ const storySchema = new mongoose.Schema(
       type: [viewerSchema],
       default: []
     },
+    replies: {
+      type: [replySchema],
+      default: []
+    },
+    // "everyone", only your connects, or only the people in allowedViewers (like Close Friends)
+    audience: {
+      type: String,
+      enum: ["everyone", "connects", "selected"],
+      default: "everyone"
+    },
+    allowedViewers: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User"
+      }
+    ],
     likes: [
       {
         type: mongoose.Schema.Types.ObjectId,
