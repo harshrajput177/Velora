@@ -109,7 +109,7 @@ const CompanionBookingModal = ({ show, onHide, companion, onSuccess }) => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (isOwnProfile) {
-      setBookingError("You cannot book or rent your own profile.");
+      setBookingError("You cannot book a meetup with your own profile.");
       return;
     }
     if (!agreedSafety || submitting) return;

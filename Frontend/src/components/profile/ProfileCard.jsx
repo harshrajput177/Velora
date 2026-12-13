@@ -10,6 +10,7 @@ import {
   FiAward
 } from "react-icons/fi";
 import VoiceIntroPlayer from "../audio/VoiceIntroPlayer";
+import { firstPhoto } from "../../utils/media";
 import { useAuth } from "../../context/AuthContext";
 import "./ProfileCard.css";
 
@@ -29,7 +30,7 @@ const ProfileCard = ({
   const isOwnProfile = Boolean(myId && companionUserId && String(companionUserId) === myId);
   const companionId = profile.userId || profile.id;
   const photoCount = Array.isArray(profile.photos) ? profile.photos.length : 1;
-  const primaryPhoto = profile.photos?.[0] || FALLBACK_PHOTO;
+  const primaryPhoto = firstPhoto(profile.photos, FALLBACK_PHOTO);
 
   const handleCardClick = (e) => {
     if (e.target.closest("button")) return;

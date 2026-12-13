@@ -18,6 +18,7 @@ import {
 } from "react-icons/fi";
 import { FaHeart } from "react-icons/fa";
 import "./LatestMomentsCarousel.css";
+import Media from "../media/Media";
 
 const DEFAULT_AVATAR =
   "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80";
@@ -256,7 +257,8 @@ export default function LatestMomentsCarousel({ maxPosts = 10 }) {
               onClick={() => handlePhotoTap(m, idx)}
             >
               <div className="lmc-media">
-                <img
+                <Media
+                  mode="play"
                   src={imgUrl || DEFAULT_AVATAR}
                   alt={m.caption || `${m.name}'s moment`}
                   loading="lazy"

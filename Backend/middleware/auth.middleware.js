@@ -1,9 +1,9 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
-const Wallet = require("../models/Wallet");
 const ApiError = require("../utils/ApiError");
 const asyncHandler = require("../utils/asyncHandler");
 const { ROLES } = require("../config/constants");
+const { isPremiumUser } = require("../utils/premium");
 
 /**
  * Protect route — verifies JWT from Authorization header or cookie.
@@ -111,15 +111,7 @@ const requirePremium = asyncHandler(async (req, res, next) => {
     return next();
   }
 
-  const wallet = await Wallet.findOne({ user: req.user._id }).lean();
-  const sub = wallet?.subscription;
-
-  if (
-    sub &&
-    sub.active === true &&
-    sub.expiresAt &&
-    new Date(sub.expiresAt) > new Date()
-  ) {
+  if (await isPremiumUser(req.user)) {
     req.isPremium = true;
     return next();
   }

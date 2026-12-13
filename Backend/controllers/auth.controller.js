@@ -9,8 +9,31 @@ const { ensureCloudinaryUrl } = require("../services/cloudinaryService");
 const { emitEvent } = require("../socket");
 const { buildCompanionFromUser } = require("../utils/resolveCompanion");
 
+const normalizeUsername = (raw) =>
+  String(raw || "")
+    .replace(/^@/, "")
+    .trim()
+    .toLowerCase();
+
+const generateUniqueUsername = async (seed) => {
+  const base =
+    normalizeUsername(seed)
+      .replace(/[^a-z0-9._]/g, "")
+      .slice(0, 20) || "velora_user";
+  let candidate = base.length >= 3 ? base : `${base}123`;
+  let exists = await User.findOne({ username: candidate }).select("_id").lean();
+  let counter = 1;
+  while (exists) {
+    candidate = `${base.slice(0, 22)}${Math.floor(100 + Math.random() * 900) + counter}`;
+    exists = await User.findOne({ username: candidate }).select("_id").lean();
+    counter++;
+  }
+  return candidate;
+};
+
 const buildProfileFromUser = (user) => ({
   userId: user._id,
+  username: user.username || "",
   firstName: user.firstName || "Member",
   lastName: user.lastName || "",
   phone: user.phone || "",
@@ -33,6 +56,7 @@ const buildProfileFromUser = (user) => ({
 const formatUser = (user) => ({
   id: user._id,
   email: user.email,
+  username: user.username || "",
   role: user.role,
   identityVerified: user.identityVerified,
   kycStatus: user.kycStatus,
@@ -75,6 +99,7 @@ const issueTokens = async (user, res) => {
 const register = asyncHandler(async (req, res) => {
   const {
     email,
+    username,
     password,
     role = "CLIENT",
     firstName,
@@ -99,6 +124,18 @@ const register = asyncHandler(async (req, res) => {
     throw ApiError.conflict("An account with this email already exists.");
   }
 
+  let finalUsername = "";
+  if (username && String(username).trim()) {
+    finalUsername = normalizeUsername(username);
+    const existingUsername = await User.findOne({ username: finalUsername }).select("_id").lean();
+    if (existingUsername) {
+      throw ApiError.conflict("This username is already taken. Please choose another.");
+    }
+  } else {
+    const emailPrefix = email.split("@")[0];
+    finalUsername = await generateUniqueUsername(firstName || emailPrefix);
+  }
+
   let resolvedPhotos = Array.isArray(photos) && photos.length > 0
     ? await Promise.all(photos.map((p) => ensureCloudinaryUrl(p, "profiles")))
     : [
@@ -109,6 +146,7 @@ const register = asyncHandler(async (req, res) => {
 
   const user = await User.create({
     email: email.toLowerCase().trim(),
+    username: finalUsername,
     password,
     role,
     firstName: firstName?.trim() || "Member",
@@ -159,16 +197,21 @@ const register = asyncHandler(async (req, res) => {
  * Public. Authenticates user, returns tokens.
  * ------------------------------------------------------------------ */
 const login = asyncHandler(async (req, res) => {
-  const { email, password } = req.body;
+  const { email, identifier, username, password } = req.body;
+  const rawLogin = String(identifier || email || username || "").trim().toLowerCase();
+  const cleanLogin = rawLogin.startsWith("@") ? rawLogin.slice(1) : rawLogin;
+  const isEmail = /^\S+@\S+\.\S+$/.test(cleanLogin);
 
-  const user = await User.findOne({ email: email.toLowerCase().trim() }).select("+password");
+  const user = await User.findOne(
+    isEmail ? { email: cleanLogin } : { username: cleanLogin }
+  ).select("+password");
   if (!user) {
-    throw ApiError.unauthorized("Invalid email or password.");
+    throw ApiError.unauthorized("Invalid username/email or password.");
   }
 
   const isMatch = await user.comparePassword(password);
   if (!isMatch) {
-    throw ApiError.unauthorized("Invalid email or password.");
+    throw ApiError.unauthorized("Invalid username/email or password.");
   }
 
   const wallet = await Wallet.findOne({ user: user._id }).lean() || {

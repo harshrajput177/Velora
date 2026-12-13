@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { FiX, FiCheckCircle, FiMapPin, FiStar, FiShield, FiLock, FiBriefcase } from "react-icons/fi";
 import "./CompanionDetailModal.css";
+import Media from "../media/Media";
 
 const FALLBACK_PHOTO = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600";
 
@@ -66,7 +67,8 @@ const CompanionDetailModal = ({ show, onHide, companion, onOpenBookModal }) => {
         <div className="cd-scroll">
           {/* Hero */}
           <div className="cd-hero">
-            <img
+            <Media
+              mode="play"
               src={photos[activePhotoIdx] || photos[0]}
               alt={`${companion.firstName}, photo ${activePhotoIdx + 1}`}
               className="cd-hero-img"
@@ -83,7 +85,7 @@ const CompanionDetailModal = ({ show, onHide, companion, onOpenBookModal }) => {
                     aria-pressed={activePhotoIdx === idx}
                     className={`cd-thumb ${activePhotoIdx === idx ? "is-active" : ""}`}
                   >
-                    <img src={p} alt="" />
+                    <Media src={p} alt="" />
                   </button>
                 ))}
               </div>

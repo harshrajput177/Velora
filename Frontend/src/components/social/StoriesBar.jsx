@@ -41,6 +41,12 @@ export default function StoriesBar() {
   }, [loadStories, isAuthenticated]);
 
   useEffect(() => {
+    const refresh = () => loadStories();
+    window.addEventListener("velora:story-created", refresh);
+    return () => window.removeEventListener("velora:story-created", refresh);
+  }, [loadStories]);
+
+  useEffect(() => {
     if (!socket) return;
     const handleSync = () => loadStories();
     socket.on("story:created", handleSync);
@@ -121,7 +127,7 @@ export default function StoriesBar() {
           {/* Your Story */}
           <div className="ig-story-item">
             <div
-              className={`ig-avatar-ring ${myGroup ? "unseen" : "no-story"}`}
+              className={`ig-avatar-ring ${myGroup ? "unseen" : "no-story"} ${myGroup?.hasSelected ? "is-selected" : myGroup?.hasConnects ? "is-connects" : ""}`}
               onClick={handleMyRingClick}
               role="button"
               tabIndex={0}
@@ -160,7 +166,7 @@ export default function StoriesBar() {
             otherGroups.map((group) => (
               <div key={group.userId} className="ig-story-item">
                 <div
-                  className={`ig-avatar-ring ${group.hasUnseen ? "unseen" : "seen"}`}
+                  className={`ig-avatar-ring ${group.hasUnseen ? "unseen" : "seen"} ${group.hasSelected ? "is-selected" : group.hasConnects ? "is-connects" : ""}`}
                   onClick={() => setViewerIndex(group.originalIndex)}
                   role="button"
                   tabIndex={0}

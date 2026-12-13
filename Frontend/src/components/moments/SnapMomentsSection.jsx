@@ -21,6 +21,7 @@ import { useSocket } from "../../context/SocketContext";
 import { toast } from "../../utils/toast";
 import PostDetailModal from "../social/PostDetailModal";
 import "./SnapMomentsSection.css";
+import Media from "../media/Media";
 
 const CATEGORIES = [
   { id: "all", label: "All" },
@@ -370,7 +371,8 @@ const SnapMomentsSection = ({ onOpenBookingModal, companions = null }) => {
                     onClick={(e) => handlePhotoTap(e, snap)}
                     onDoubleClick={(e) => handleToggleLike(e, snap, true)}
                   >
-                    <img
+                    <Media
+                      mode="play"
                       src={snap.photo}
                       alt={`${snap.name}'s post`}
                       className="snap-photo-img"

@@ -31,7 +31,7 @@ const Login = () => {
 
   const validate = () => {
     const e = {};
-    if (!loginId.trim()) e.loginId = "Enter your email address.";
+    if (!loginId.trim()) e.loginId = "Enter your username or email address.";
     if (!password) e.password = "Enter your password.";
     return e;
   };
@@ -104,17 +104,17 @@ const Login = () => {
           )}
 
           <form onSubmit={handleSubmit} noValidate>
-            {/* EMAIL */}
+            {/* EMAIL OR USERNAME */}
             <div className={`auth-field-group rg-field ${errors.loginId ? "has-error" : ""}`}>
-              <label className="rg-label" htmlFor="lg-id">Email address</label>
+              <label className="rg-label" htmlFor="lg-id">Username or email</label>
               <div className="auth-field-wrapper">
                 <input
                   id="lg-id"
                   type="text"
-                  inputMode="email"
+                  inputMode="text"
                   autoComplete="username"
                   autoFocus
-                  placeholder="you@example.com"
+                  placeholder="username or you@example.com"
                   value={loginId}
                   onChange={(e) => { setLoginId(e.target.value); clearError("loginId"); }}
                   className="auth-input"

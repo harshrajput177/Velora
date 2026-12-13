@@ -110,3 +110,61 @@
   border: 1.5px solid #FFFFFF;
   box-shadow: 0 0 6px rgba(16, 185, 129, 0.8);
 }
+
+/* =========================================================
+   VELORA 2.0 — floating bottom bar
+   ========================================================= */
+.companion-bottom-nav {
+  left: 10px;
+  right: 10px;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  padding: 6px 6px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid var(--v-line);
+  box-shadow: 0 12px 32px -10px rgba(31, 16, 40, 0.28);
+}
+
+.bottom-nav-item {
+  color: var(--v-faint);
+  font-size: 10.5px;
+  letter-spacing: 0.01em;
+}
+
+.bottom-nav-item:hover,
+.bottom-nav-item.active {
+  color: var(--v-ink);
+}
+
+.bottom-nav-item.active .bottom-nav-icon {
+  background: var(--v-blush);
+  color: var(--v-rose);
+}
+
+.center-item {
+  margin-top: -26px;
+}
+
+.right-now-button {
+  width: 52px;
+  height: 52px;
+  background: var(--v-rose);
+  border: 4px solid var(--v-paper);
+  box-shadow: var(--v-sh-rose);
+}
+
+.center-item.active .right-now-button,
+.center-item:hover .right-now-button {
+  background: var(--v-rose-d);
+}
+
+.right-now-dot {
+  background: var(--v-mint);
+  animation: vLivePing 2.4s ease-out infinite;
+}
+
+@keyframes vLivePing {
+  0% { box-shadow: 0 0 0 0 rgba(15, 157, 116, 0.55); }
+  70% { box-shadow: 0 0 0 7px rgba(15, 157, 116, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(15, 157, 116, 0); }
+}

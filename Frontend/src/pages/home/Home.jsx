@@ -259,21 +259,23 @@ const Home = () => {
             </div>
 
             <h1 className="vl-anim-2">
-              Never go solo again. <br />
-              <span>Rent a verified BF or GF.</span>
+              Find a verified BF&nbsp;or&nbsp;GF. <br />
+              <span>Meet your perfect partner today.</span>
             </h1>
 
             <p className="vl-sub vl-anim-3">
-              Book a charming, ID-verified companion for weddings, coffee dates, movie nights, or city outings.
-              100% platonic, public venues only.
+              Need a partner for a wedding, coffee date, movie night or family function? Choose an ID-verified
+              boyfriend or girlfriend, pick a time and meet in a safe public place. 100% platonic, pay at the
+              meetup.
             </p>
 
-            {/* Quick Role Switcher */}
-            <div className="vl-role-tabs vl-anim-3" role="tablist" aria-label="Quick select companion">
+            {/* Outing ticket: who + occasion + where */}
+            <div className="vl-ticket vl-anim-4">
+            <div className="vl-role-tabs" role="tablist" aria-label="Quick select companion">
               {[
-                ["ALL", "All Companions"],
-                ["FEMALE", "Rent a Girlfriend"],
-                ["MALE", "Rent a Boyfriend"]
+                ["ALL", "Everyone"],
+                ["FEMALE", "Girlfriend"],
+                ["MALE", "Boyfriend"]
               ].map(([val, label]) => (
                 <button
                   key={val}
@@ -288,7 +290,7 @@ const Home = () => {
               ))}
             </div>
 
-            <form className="vl-search vl-anim-4" onSubmit={onSearch}>
+            <form className="vl-search" onSubmit={onSearch}>
               <label>
                 <span>Occasion</span>
                 <select value={occasion} onChange={(e) => setOccasion(e.target.value)}>
@@ -304,9 +306,10 @@ const Home = () => {
                 </select>
               </label>
               <button type="submit" className="vl-btn">
-                Explore now <FiArrowRight />
+                Find companions <FiArrowRight />
               </button>
             </form>
+            </div>
 
             <ul className="vl-assure vl-anim-5">
               <li><FiShield /> Govt. ID verified</li>
@@ -543,7 +546,7 @@ const Home = () => {
         <div className="vl-wrap">
           <div className="vl-sec-head">
             <span className="vl-eyebrow">Simple 3-step booking</span>
-            <h2 className="vl-h2">How renting a companion works</h2>
+            <h2 className="vl-h2">How meeting a companion works</h2>
           </div>
           <ol className="vl-steps">
             {steps.map(([t, d], i) => (

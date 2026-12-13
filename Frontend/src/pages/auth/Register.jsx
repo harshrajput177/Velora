@@ -34,6 +34,7 @@ const MONTHS = [
 const STEPS = ["Account", "About you", "Location"];
 const MIN_YEAR = 1945;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const USERNAME_RE = /^[a-z0-9._]{3,30}$/;
 
 const daysInMonth = (year, month) => new Date(year, month, 0).getDate(); // month: 1-12
 
@@ -90,6 +91,7 @@ const Register = () => {
 
   // Step 1
   const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -211,6 +213,9 @@ const Register = () => {
     const e = {};
     if (s === 0) {
       if (!EMAIL_RE.test(email.trim())) e.email = "Enter a valid email address, like name@example.com.";
+      const cleanU = username.replace(/^@/, "").trim().toLowerCase();
+      if (!USERNAME_RE.test(cleanU))
+        e.username = "Choose a username (3-30 chars: letters, numbers, . or _).";
       if (phoneDigits && !/^[6-9]\d{9}$/.test(phoneDigits))
         e.phone = "Enter a 10-digit Indian mobile number.";
       if (password.length < 6) e.password = "Use at least 6 characters.";
@@ -266,6 +271,7 @@ const Register = () => {
     try {
       await register({
         email: email.trim(),
+        username: username.replace(/^@/, "").trim().toLowerCase(),
         phone: phoneDigits,
         password,
         firstName: firstName.trim(),
@@ -370,6 +376,35 @@ const Register = () => {
                       aria-describedby={errors.email ? "rg-email-error" : undefined}
                     />
                     <FiMail size={18} className="auth-field-icon" />
+                  </div>
+                </Field>
+
+                <Field
+                  id="rg-username"
+                  label="Username"
+                  hint="Unique handle like Instagram — you can log in with it too."
+                  error={errors.username}
+                >
+                  <div className="rg-phone-wrap">
+                    <span className="rg-phone-prefix">@</span>
+                    <input
+                      id="rg-username"
+                      type="text"
+                      autoComplete="username"
+                      maxLength={30}
+                      placeholder="priya.sharma"
+                      value={username}
+                      onChange={(e) => {
+                        const clean = e.target.value
+                          .toLowerCase()
+                          .replace(/[^a-z0-9._]/g, "");
+                        setUsername(clean);
+                        clearError("username");
+                      }}
+                      className="auth-input rg-phone-input"
+                      aria-invalid={!!errors.username}
+                      aria-describedby={errors.username ? "rg-username-error" : undefined}
+                    />
                   </div>
                 </Field>
 

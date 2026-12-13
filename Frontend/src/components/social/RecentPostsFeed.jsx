@@ -20,6 +20,7 @@ import {
   FiCheckCircle
 } from "react-icons/fi";
 import "./RecentPostsFeed.css";
+import Media from "../media/Media";
 
 const timeAgo = (dateStr) => {
   if (!dateStr) return "";
@@ -282,7 +283,8 @@ const RecentPostsFeed = ({ onOpenBookingModal, maxPosts }) => {
                 className="rpf-photo-wrap"
                 onClick={() => handleDoubleTap(m, idx)}
               >
-                <img
+                <Media
+                  mode="controls"
                   src={photoOf(m)}
                   alt={m.caption || `Post by ${m.name}`}
                   className="rpf-photo"

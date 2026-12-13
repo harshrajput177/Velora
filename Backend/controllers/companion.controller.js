@@ -8,6 +8,7 @@ const asyncHandler = require("../utils/asyncHandler");
 const { ROLES } = require("../config/constants");
 const { ensureCloudinaryUrl } = require("../services/cloudinaryService");
 const { emitEvent } = require("../socket");
+const { companionVisibilityFilter, companionKeys, isBlockedBetween } = require("../utils/social");
 const {
   syncMissingUsersToCompanions,
   resolveCompanionById
@@ -54,8 +55,7 @@ const getAllCompanions = asyncHandler(async (req, res) => {
     sortBy = "rating"
   } = req.query;
 
-  const filter = {};
-  if (req.user?._id) filter.user = { $ne: req.user._id };
+  const filter = { ...(await companionVisibilityFilter(req.user)) };
   if (gender && gender !== "ALL") filter.gender = gender.toUpperCase();
   if (area && area !== "ALL") filter.area = { $regex: area, $options: "i" };
   if (availableNow === "true") filter.availableNow = true;
@@ -113,8 +113,7 @@ const getAllCompanions = asyncHandler(async (req, res) => {
 const getAvailableNow = asyncHandler(async (req, res) => {
   await syncMissingUsersToCompanions();
 
-  const filter = { availableNow: true };
-  if (req.user?._id) filter.user = { $ne: req.user._id };
+  const filter = { availableNow: true, ...(await companionVisibilityFilter(req.user)) };
 
   const rawCompanions = await Companion.find(filter)
     .sort({ rating: -1 })
@@ -137,6 +136,11 @@ const getCompanionById = asyncHandler(async (req, res) => {
   const raw = companionDoc ? companionDoc.toObject() : null;
 
   if (!raw) {
+    throw ApiError.notFound(`Companion with id '${id}' not found.`);
+  }
+
+  // a blocked profile looks like it doesn't exist, both ways
+  if (await isBlockedBetween(req.user, companionKeys(raw))) {
     throw ApiError.notFound(`Companion with id '${id}' not found.`);
   }
 
@@ -282,7 +286,7 @@ const deletePhoto = asyncHandler(async (req, res) => {
 const getCompanionMoments = asyncHandler(async (req, res) => {
   await syncMissingUsersToCompanions();
 
-  const filter = req.user?._id ? { user: { $ne: req.user._id } } : {};
+  const filter = await companionVisibilityFilter(req.user);
   const companions = await Companion.find(filter)
     .sort({ availableNow: -1, updatedAt: -1 })
     .limit(16)
@@ -437,6 +441,9 @@ const getPhotoInteractions = asyncHandler(async (req, res) => {
 const togglePhotoLike = asyncHandler(async (req, res) => {
   const companion = await findCompanionByIdOrCustom(req.params.id);
   if (!companion) throw ApiError.notFound("Companion not found.");
+  if (await isBlockedBetween(req.user, companionKeys(companion))) {
+    throw ApiError.forbidden("You can't interact with this profile.");
+  }
 
   const photoUrl = String(req.body?.photoUrl || "").trim();
   if (!photoUrl) throw ApiError.badRequest("photoUrl is required.");
@@ -477,6 +484,9 @@ const togglePhotoLike = asyncHandler(async (req, res) => {
 const addPhotoComment = asyncHandler(async (req, res) => {
   const companion = await findCompanionByIdOrCustom(req.params.id);
   if (!companion) throw ApiError.notFound("Companion not found.");
+  if (await isBlockedBetween(req.user, companionKeys(companion))) {
+    throw ApiError.forbidden("You can't interact with this profile.");
+  }
 
   const photoUrl = String(req.body?.photoUrl || "").trim();
   const text = String(req.body?.text || "").trim();

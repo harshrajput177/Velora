@@ -290,3 +290,21 @@
   box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.15);
   flex-shrink: 0;
 }
+
+/* "Selected people" stories (like Close Friends) get a green ring */
+.ig-avatar-ring.unseen.is-selected {
+  background: linear-gradient(45deg, #16a34a 0%, #22c55e 55%, #4ade80 100%);
+}
+
+.ig-avatar-ring.seen.is-selected {
+  background: #86efac;
+}
+
+/* "Connects only" stories get a violet ring */
+.ig-avatar-ring.unseen.is-connects {
+  background: linear-gradient(45deg, #6d28d9 0%, #8b5cf6 55%, #c4b5fd 100%);
+}
+
+.ig-avatar-ring.seen.is-connects {
+  background: #c4b5fd;
+}

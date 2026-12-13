@@ -73,6 +73,7 @@ export const AuthProvider = ({ children }) => {
   const login = async (loginId, password) => {
     const res = await api.post("/auth/login", {
       email: loginId,
+      identifier: loginId,
       password
     });
     const payload = res?.data;
@@ -83,6 +84,7 @@ export const AuthProvider = ({ children }) => {
   const register = async (formData) => {
     const res = await api.post("/auth/register", {
       email: formData.email,
+      username: formData.username,
       password: formData.password,
       role: formData.role || "CLIENT",
       firstName: formData.firstName,

@@ -1,4 +1,7 @@
 import "./CompanionProfile.css";
+import Media from "../../components/media/Media";
+import ProfileActionsMenu from "../../components/social/ProfileActionsMenu";
+import { firstPhoto } from "../../utils/media";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import {
@@ -54,11 +57,28 @@ import { useSocket } from "../../context/SocketContext";
 
 import CompanionBookingModal from "../../components/companion/CompanionBookingModal";
 import SubscriptionModal from "../../components/subscription/SubscriptionModal";
-import VoiceIntroPlayer from "../../components/audio/VoiceIntroPlayer";
+import ConnectButton, { ConnectCount } from "../../components/connect/ConnectButton";
+import { useConnection } from "../../utils/connections";
 import PostDetailModal from "../../components/social/PostDetailModal";
 
 const FALLBACK_PHOTO =
   "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=800";
+
+/** Connect count + button under the photos. Hidden for profiles that can't take requests. */
+const ConnectRow = ({ targetId, name, isOwner, className = "" }) => {
+  const conn = useConnection(targetId);
+  if (conn.loading || conn.error || (!conn.connectable && !conn.count)) return null;
+  return (
+    <div className={`cp-card cp-connect-row ${className}`}>
+      <ConnectCount targetId={targetId} />
+      {isOwner ? (
+        <span className="cp-connect-note">Only the number is public</span>
+      ) : (
+        <ConnectButton targetId={targetId} name={name} size="sm" />
+      )}
+    </div>
+  );
+};
 
 const CompanionProfile = () => {
   const { id } = useParams();
@@ -514,7 +534,7 @@ const CompanionProfile = () => {
   }
 
   const isFemale = companion.gender === "FEMALE";
-  const dp = photos[0];
+  const dp = firstPhoto(photos, photos[0]);
   const rate = companion.hourlyRate || 599;
   const rating = companion.rating || 4.9;
   const reviews = companion.reviewCount || 28;
@@ -554,6 +574,15 @@ const CompanionProfile = () => {
           >
             <FiShare2 size={17} /> <span className="cp-btn-label">Share</span>
           </button>
+          {!isOwner && (
+            <ProfileActionsMenu
+              targetId={String(companion.user?._id || companion.user || companion._id || companion.id)}
+              name={companion.firstName || "this profile"}
+              onChanged={(action) => {
+                if (action === "blocked") navigate("/explore");
+              }}
+            />
+          )}
         </div>
       </div>
 
@@ -562,7 +591,8 @@ const CompanionProfile = () => {
         <div className="cp-left">
           {/* Hero photo */}
           <div className="cp-card cp-hero" {...swipeHandlers(heroNext, heroPrev)}>
-            <img
+            <Media
+              mode="play"
               src={photos[activePhotoIdx]}
               alt={companion.firstName}
               className="cp-hero-img"
@@ -683,11 +713,19 @@ const CompanionProfile = () => {
                   onClick={() => setActivePhotoIdx(idx)}
                   aria-label={`Show photo ${idx + 1}`}
                 >
-                  <img src={p} alt="" loading="lazy" />
+                  <Media src={p} alt="" loading="lazy" />
                 </button>
               ))}
             </div>
           )}
+
+          {/* Connects: only the count is public, never the list */}
+          <ConnectRow
+            targetId={String(companion.user?._id || companion.user || companion._id || companion.id)}
+            name={companion.firstName || "them"}
+            isOwner={isOwner}
+            className="d-lg-none"
+          />
 
           {/* Quick stats */}
           <div className="cp-card cp-stats">
@@ -710,9 +748,6 @@ const CompanionProfile = () => {
               <span>Per hour</span>
             </div>
           </div>
-
-          {/* Voice Intro Player VIP */}
-          <VoiceIntroPlayer companion={companion} variant="card" className="cp-voice-vip" />
 
           {/* About & Interests Card */}
           <section className="cp-card cp-pad cp-about-card">
@@ -870,7 +905,7 @@ const CompanionProfile = () => {
                       }}
                       aria-label={`Open ${companion.firstName}'s post ${idx + 1}`}
                     >
-                      <img src={photoUrl} alt={`${companion.firstName} post ${idx + 1}`} loading="lazy" />
+                      <Media src={photoUrl} alt={`${companion.firstName} post ${idx + 1}`} loading="lazy" />
                       <div className="cp-ig-tile-overlay">
                         <span className={stats.likedByMe ? "is-liked" : ""}>
                           <FiHeart size={15} fill={stats.likedByMe ? "currentColor" : "none"} /> {stats.likesCount || 0}
@@ -955,7 +990,7 @@ const CompanionProfile = () => {
                         }}
                         onDoubleClick={() => handleTogglePhotoLike(photoUrl, true)}
                       >
-                        <img src={photoUrl} alt={`${companion.firstName} post ${idx + 1}`} loading="lazy" />
+                        <Media mode="controls" src={photoUrl} alt={`${companion.firstName} post ${idx + 1}`} loading="lazy" />
                       </div>
 
                       {/* IG Action Bar */}
@@ -1110,6 +1145,13 @@ const CompanionProfile = () => {
             </div>
 
             {/* Price */}
+            <ConnectRow
+              targetId={String(companion.user?._id || companion.user || companion._id || companion.id)}
+              name={companion.firstName || "them"}
+              isOwner={isOwner}
+              className="cp-connect-inline d-none d-lg-flex"
+            />
+
             <div className="cp-price">
               <div>
                 <span className="cp-price-label">Hourly fee</span>
@@ -1132,7 +1174,7 @@ const CompanionProfile = () => {
                 <button
                   type="button"
                   className="cp-btn cp-btn-primary cp-btn-lg cp-block"
-                  onClick={() => navigate("/my-profile")}
+                  onClick={() => navigate("/profile")}
                 >
                   Edit Your Profile
                 </button>

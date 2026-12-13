@@ -13,20 +13,30 @@ import {
   FiArrowLeft,
   FiSearch,
   FiX,
-  FiMessageCircle
+  FiMessageCircle,
+  FiBookmark,
+  FiLock,
+  FiInfo
 } from "react-icons/fi";
 import {
   fetchConversationsApi,
   openConversationApi,
   fetchMessagesApi,
-  sendMessageApi
+  sendMessageApi,
+  toggleSaveMessageApi,
+  fetchChatAccessApi
 } from "../../services/apiService";
+import SubscriptionModal from "../../components/subscription/SubscriptionModal";
+import { toast } from "../../utils/toast";
 import { uploadImageToCloudinary } from "../../services/uploadService";
 import "./Messages.css";
 
 const FALLBACK_PHOTO = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200";
 
 const sameDay = (a, b) => a.toDateString() === b.toDateString();
+
+const LONG_PRESS_MS = 450;
+const isExpired = (m) => m.expiresAt && new Date(m.expiresAt).getTime() <= Date.now();
 
 const formatTime = (iso) =>
   new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -93,10 +103,47 @@ const Messages = () => {
   const [momentCountdown, setMomentCountdown] = useState(10);
   const [query, setQuery] = useState("");
   const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [access, setAccess] = useState(null); // { canReply, partnerCanReply }
+  const [showSubModal, setShowSubModal] = useState(false);
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
 
   const myId = user?.id || user?._id || "";
+  const pressTimer = useRef(null);
+
+  // Snapchat-style: save / unsave a message in the chat
+  const toggleSave = async (m) => {
+    const convoId = activeConvo?._id || activeConvo?.id;
+    const msgId = m._id || m.id;
+    if (!convoId || !msgId) return;
+    try {
+      const updated = await toggleSaveMessageApi(convoId, msgId);
+      setMessages((prev) =>
+        prev.map((x) =>
+          String(x._id || x.id) === String(msgId)
+            ? { ...x, saved: updated.saved, savedByMe: updated.savedByMe, savedBy: updated.savedBy, expiresAt: updated.expiresAt }
+            : x
+        )
+      );
+      toast.success(updated.savedByMe ? "Saved in chat" : "Unsaved. It will disappear 24 hours after it was seen.");
+    } catch (err) {
+      toast.error(err?.message || "Couldn't update this message.");
+    }
+  };
+
+  const pressHandlers = (m) => ({
+    onTouchStart: () => {
+      clearTimeout(pressTimer.current);
+      pressTimer.current = setTimeout(() => toggleSave(m), LONG_PRESS_MS);
+    },
+    onTouchEnd: () => clearTimeout(pressTimer.current),
+    onTouchMove: () => clearTimeout(pressTimer.current),
+    onContextMenu: (e) => {
+      e.preventDefault();
+      clearTimeout(pressTimer.current);
+      toggleSave(m);
+    }
+  });
 
   const fetchConversations = async () => {
     try {
@@ -110,7 +157,12 @@ const Messages = () => {
           return String(p.id) === String(partnerId) || String(p.companionId) === String(partnerId);
         });
         if (!existing) {
-          existing = await openConversationApi(partnerId).catch(() => null);
+          existing = await openConversationApi(partnerId).catch((err) => {
+            const msg = err?.response?.data?.message || err?.message || "";
+            if (/premium|pro\b/i.test(msg)) setShowSubModal(true);
+            else if (msg) toast.error(msg);
+            return null;
+          });
           if (existing) {
             list = await fetchConversationsApi();
           }
@@ -147,14 +199,26 @@ const Messages = () => {
     if (!convoId) return;
 
     fetchMessagesApi(convoId)
-      .then((msgs) => setMessages(msgs))
+      .then((msgs) => setMessages((msgs || []).filter((m) => !isExpired(m))))
       .catch(() => setMessages([]));
+
+    // reading is free; replying needs Pro
+    setAccess(null);
+    let cancelled = false;
+    fetchChatAccessApi(convoId)
+      .then((a) => !cancelled && setAccess(a))
+      .catch(() => !cancelled && setAccess(null));
 
     if (socket) {
       socket.emit("conversation:join", convoId);
-      return () => socket.emit("conversation:leave", convoId);
+      return () => {
+        cancelled = true;
+        socket.emit("conversation:leave", convoId);
+      };
     }
-    return undefined;
+    return () => {
+      cancelled = true;
+    };
   }, [activeConvo?._id, activeConvo?.id, socket]);
 
   useEffect(() => {
@@ -180,13 +244,41 @@ const Messages = () => {
       );
     };
 
+    const handleUpdated = (u) => {
+      const id = String(u._id || u.id);
+      setMessages((prev) =>
+        prev
+          .map((m) =>
+            String(m._id || m.id) === id
+              ? {
+                  ...m,
+                  saved: u.saved,
+                  savedBy: u.savedBy,
+                  savedByMe: (u.savedBy || []).map(String).includes(String(myId)),
+                  expiresAt: u.expiresAt
+                }
+              : m
+          )
+          .filter((m) => !isExpired(m))
+      );
+    };
+
     socket.on("chat:receive", handleMsg);
     socket.on("chat:message", handleMsg);
+    socket.on("chat:updated", handleUpdated);
     return () => {
       socket.off("chat:receive", handleMsg);
       socket.off("chat:message", handleMsg);
+      socket.off("chat:updated", handleUpdated);
     };
   }, [socket, activeConvo?._id, activeConvo?.id]);
+
+  useEffect(() => {
+    const sweep = setInterval(() => {
+      setMessages((prev) => (prev.some(isExpired) ? prev.filter((m) => !isExpired(m)) : prev));
+    }, 60 * 1000);
+    return () => clearInterval(sweep);
+  }, []);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -222,8 +314,22 @@ const Messages = () => {
     const convoId = activeConvo?._id || activeConvo?.id;
     if (!convoId) return;
 
+    if (access && access.canReply === false) {
+      setShowSubModal(true);
+      return;
+    }
+
     if (socket && socket.connected) {
       socket.emit("chat:send", msgData, (ack) => {
+        if (ack?.code === "PREMIUM_REQUIRED") {
+          setAccess((a) => ({ ...(a || {}), canReply: false }));
+          setShowSubModal(true);
+          return;
+        }
+        if (ack && ack.success === false && ack.message) {
+          toast.error(ack.message);
+          return;
+        }
         if (ack?.success && ack?.message) {
           const saved = ack.message;
           setMessages((prev) =>
@@ -234,7 +340,19 @@ const Messages = () => {
         }
       });
     } else {
-      const saved = await sendMessageApi(convoId, msgData);
+      let saved = null;
+      try {
+        saved = await sendMessageApi(convoId, msgData);
+      } catch (err) {
+        const msg = err?.response?.data?.message || err?.message || "";
+        if (/premium/i.test(msg)) {
+          setAccess((a) => ({ ...(a || {}), canReply: false }));
+          setShowSubModal(true);
+        } else {
+          toast.error(msg || "Message not sent. Try again.");
+        }
+        return;
+      }
       if (saved) {
         setMessages((prev) => [...prev, saved]);
         setConversations((prev) =>
@@ -327,7 +445,7 @@ const Messages = () => {
               </Link>
             </div>
             <h1 className="ms-sidebar-title">Messages</h1>
-            <p className="ms-sidebar-sub">Private, encrypted chats with your companions</p>
+            <p className="ms-sidebar-sub">Private chats with companions and your connects</p>
             <div className="ms-search">
               <FiSearch size={16} />
               <input
@@ -344,7 +462,7 @@ const Messages = () => {
             {filteredConvos.length === 0 && (
               <li className="ms-list-empty">
                 {conversations.length === 0
-                  ? "No conversations yet. Book a companion to start chatting."
+                  ? "No conversations yet. Message a companion or one of your connects to start."
                   : "No conversations match your search."}
               </li>
             )}
@@ -418,6 +536,14 @@ const Messages = () => {
               </header>
 
               <div className="ms-thread">
+                <div className="ms-ephemeral-note" role="note">
+                  <FiClock size={13} />
+                  <span>
+                    Chats disappear 24 hours after they&apos;re seen. Press and hold a message
+                    <span className="ms-note-desktop"> (or right-click it)</span> to save it.
+                  </span>
+                </div>
+
                 {messages.length === 0 && (
                   <div className="ms-thread-empty">
                     <FiMessageCircle size={26} />
@@ -446,7 +572,21 @@ const Messages = () => {
                           grouped ? "is-grouped" : ""
                         }`}
                       >
-                        <div className={`ms-bubble ${isMe ? "is-sent" : "is-received"}`}>
+                        {!isMoment && (
+                          <button
+                            type="button"
+                            className={`ms-save-btn ${m.savedByMe ? "is-on" : ""}`}
+                            onClick={() => toggleSave(m)}
+                            aria-label={m.savedByMe ? "Unsave message" : "Save message in chat"}
+                            title={m.savedByMe ? "Unsave" : "Save in chat"}
+                          >
+                            <FiBookmark size={14} />
+                          </button>
+                        )}
+                        <div
+                          className={`ms-bubble ${isMe ? "is-sent" : "is-received"} ${m.saved ? "is-saved" : ""}`}
+                          {...(isMoment ? {} : pressHandlers(m))}
+                        >
                           {isMoment ? (
                             <button
                               type="button"
@@ -472,7 +612,14 @@ const Messages = () => {
                           ) : (
                             <p className="ms-text">{m.text}</p>
                           )}
-                          <span className="ms-time">{formatTime(m.createdAt)}</span>
+                          <span className="ms-time">
+                            {m.saved && (
+                              <span className="ms-saved-tag">
+                                <FiBookmark size={10} /> Saved
+                              </span>
+                            )}
+                            {formatTime(m.createdAt)}
+                          </span>
                         </div>
                       </div>
                     </React.Fragment>
@@ -490,52 +637,77 @@ const Messages = () => {
                 </div>
               )}
 
-              <form onSubmit={handleSendMessage} className="ms-composer">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handlePhotoUpload}
-                  style={{ display: "none" }}
-                />
-                <button
-                  type="button"
-                  onClick={() => setIsEphemeralMode(!isEphemeralMode)}
-                  className={`ms-icon-btn ${isEphemeralMode ? "is-on" : ""}`}
-                  aria-pressed={isEphemeralMode}
-                  aria-label="Toggle disappearing message"
-                  title="Disappearing message (Moment)"
-                >
-                  <FiZap size={18} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={uploadingMedia}
-                  className="ms-icon-btn"
-                  aria-label="Send photo"
-                  title={uploadingMedia ? "Uploading photo..." : "Send photo"}
-                >
-                  <FiImage size={18} />
-                </button>
-                <input
-                  type="text"
-                  placeholder={isEphemeralMode ? "Type a disappearing message…" : "Type a message…"}
-                  value={inputText}
-                  onChange={(e) => setInputText(e.target.value)}
-                  className="ms-input"
-                  aria-label="Message"
-                />
-                <button
-                  type="submit"
-                  className="ms-send"
-                  disabled={!inputText.trim()}
-                  aria-label="Send message"
-                  title="Send"
-                >
-                  <FiSend size={18} />
-                </button>
-              </form>
+              {access?.canReply && access.partnerCanReply === false && (
+                <div className="ms-partner-note" role="note">
+                  <FiInfo size={13} />
+                  <span>
+                    {activePartner?.firstName || "They"} can read your messages but can&apos;t reply until they
+                    get Pro.
+                  </span>
+                </div>
+              )}
+
+              {access && access.canReply === false ? (
+                <div className="ms-locked">
+                  <span className="ms-locked-ic">
+                    <FiLock size={16} />
+                  </span>
+                  <span className="ms-locked-txt">
+                    <strong>Get Pro to reply</strong>
+                    <small>You can read {activePartner?.firstName || "their"}&apos;s messages for free.</small>
+                  </span>
+                  <button type="button" className="ms-locked-btn" onClick={() => setShowSubModal(true)}>
+                    Get Pro
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleSendMessage} className="ms-composer">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handlePhotoUpload}
+                    style={{ display: "none" }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setIsEphemeralMode(!isEphemeralMode)}
+                    className={`ms-icon-btn ${isEphemeralMode ? "is-on" : ""}`}
+                    aria-pressed={isEphemeralMode}
+                    aria-label="Toggle disappearing message"
+                    title="Disappearing message (Moment)"
+                  >
+                    <FiZap size={18} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploadingMedia}
+                    className="ms-icon-btn"
+                    aria-label="Send photo"
+                    title={uploadingMedia ? "Uploading photo..." : "Send photo"}
+                  >
+                    <FiImage size={18} />
+                  </button>
+                  <input
+                    type="text"
+                    placeholder={isEphemeralMode ? "Type a disappearing message…" : "Type a message…"}
+                    value={inputText}
+                    onChange={(e) => setInputText(e.target.value)}
+                    className="ms-input"
+                    aria-label="Message"
+                  />
+                  <button
+                    type="submit"
+                    className="ms-send"
+                    disabled={!inputText.trim()}
+                    aria-label="Send message"
+                    title="Send"
+                  >
+                    <FiSend size={18} />
+                  </button>
+                </form>
+              )}
             </>
           ) : (
             <div className="ms-empty">
@@ -548,6 +720,16 @@ const Messages = () => {
           )}
         </section>
       </div>
+
+      <SubscriptionModal
+        show={showSubModal}
+        onHide={() => setShowSubModal(false)}
+        onSubscribed={() => {
+          setShowSubModal(false);
+          const convoId = activeConvo?._id || activeConvo?.id;
+          if (convoId) fetchChatAccessApi(convoId).then(setAccess).catch(() => {});
+        }}
+      />
 
       {/* ---------- Moment viewer ---------- */}
       {viewingMoment && (

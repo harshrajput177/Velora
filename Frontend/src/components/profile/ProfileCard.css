@@ -552,3 +552,262 @@
   transform: translateY(-1px);
   box-shadow: 0 5px 14px rgba(225, 29, 72, 0.34);
 }
+
+/* =========================================================
+   VELORA 2.0 — companion card
+   The photo is the hero; the card around it stays quiet.
+   ========================================================= */
+.profile-card,
+.profile-card-compact {
+  background: var(--v-surface);
+  border: 1px solid var(--v-line);
+  border-radius: var(--v-r-lg);
+  box-shadow: none;
+  transition: transform 0.35s var(--v-ease), box-shadow 0.35s var(--v-ease), border-color 0.3s ease;
+}
+
+.profile-card:hover,
+.profile-card-compact:hover {
+  transform: translateY(-4px);
+  border-color: var(--v-line-strong);
+  box-shadow: var(--v-sh-2);
+}
+
+.profile-card-media,
+.compact-media {
+  aspect-ratio: 4 / 5;
+  background: var(--v-plum);
+}
+
+.profile-card-img,
+.compact-img {
+  transition: transform 0.8s var(--v-ease);
+}
+
+.profile-card:hover .profile-card-img,
+.profile-card-compact:hover .compact-img {
+  transform: scale(1.06);
+}
+
+.profile-card-overlay,
+.compact-overlay {
+  background: linear-gradient(180deg, transparent 0%, rgba(31, 16, 40, 0.15) 30%, rgba(31, 16, 40, 0.86) 100%);
+}
+
+.profile-card-name,
+.compact-name {
+  font-family: var(--v-font-display);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.inline-verified-icon {
+  color: #7DE8C3;
+}
+
+.profile-card-rating,
+.compact-rating {
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(6px);
+  color: #fff;
+}
+
+.star-icon,
+.compact-star-icon {
+  color: var(--v-marigold);
+  fill: var(--v-marigold);
+}
+
+.card-float-like,
+.compact-like-btn {
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--v-ink);
+  border: 0;
+  transition: transform 0.25s var(--v-spring), color 0.2s ease, background 0.2s ease;
+}
+
+.card-float-like:hover,
+.compact-like-btn:hover {
+  color: var(--v-rose);
+  transform: scale(1.08);
+}
+
+.card-float-like.is-liked,
+.compact-like-btn.is-liked {
+  background: var(--v-rose);
+  color: #fff;
+  animation: vHeartPop 0.45s var(--v-ease);
+}
+
+.profile-card-bio {
+  color: var(--v-ink-2);
+}
+
+.tag-chip {
+  background: var(--v-tint);
+  border: 0;
+  color: var(--v-ink-2);
+  font-weight: 600;
+}
+
+.profile-card:hover .tag-chip {
+  background: var(--v-blush);
+  color: var(--v-rose-d);
+}
+
+.profile-card-footer,
+.compact-footer {
+  border-top: 1px solid var(--v-line);
+}
+
+.rate-amount,
+.compact-rate-val {
+  font-family: var(--v-font-display);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--v-ink);
+}
+
+.rate-unit,
+.compact-rate-unit {
+  color: var(--v-muted);
+}
+
+.btn-card-view,
+.compact-book-btn {
+  background: var(--v-ink);
+  color: #fff;
+  border-radius: var(--v-r-full);
+  box-shadow: none;
+  font-weight: 700;
+  transition: background 0.2s ease, transform 0.2s var(--v-ease);
+}
+
+.btn-card-view:hover,
+.compact-book-btn:hover {
+  background: var(--v-rose);
+  box-shadow: none;
+  transform: none;
+}
+
+/* Phones: the standard card collapses into a 2-up compact tile */
+@media (max-width: 640px) {
+  .profile-card {
+    border-radius: 16px;
+  }
+  .profile-card:hover {
+    transform: none;
+    box-shadow: none;
+  }
+  .profile-card-media {
+    aspect-ratio: 4 / 5;
+  }
+  .profile-card-overlay {
+    padding: 10px;
+  }
+  .profile-card-name {
+    font-size: 0.98rem;
+  }
+  .profile-card-name .inline-verified-icon {
+    width: 12px;
+    height: 12px;
+  }
+  .profile-card-rating {
+    font-size: 0.68rem;
+    padding: 2px 6px;
+  }
+  .profile-card-location {
+    font-size: 0.7rem;
+  }
+  .profile-card-location span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .profile-card-badge-left {
+    top: 8px;
+    left: 8px;
+  }
+  .card-float-like {
+    top: 8px;
+    right: 8px;
+    width: 30px;
+    height: 30px;
+  }
+  .profile-card-body {
+    padding: 10px;
+    gap: 0;
+  }
+  .profile-card-content {
+    display: none;
+  }
+  .profile-card-footer {
+    border-top: 0;
+    padding-top: 0;
+    margin-top: 0;
+  }
+  .rate-amount {
+    font-size: 1.05rem;
+  }
+  .btn-card-view {
+    padding: 7px 12px;
+    font-size: 0.76rem;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 360px) {
+  .btn-card-view {
+    font-size: 0;
+    padding: 8px;
+    width: 32px;
+    height: 32px;
+    justify-content: center;
+  }
+  .btn-card-view svg {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+@media (max-width: 640px) {
+  .profile-card-name-row {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .profile-card-name {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .profile-card-name span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .profile-card-rating {
+    order: 3;
+  }
+  .profile-card-footer {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .rate-price-group {
+    white-space: nowrap;
+  }
+  .rate-unit { font-size: 0.7rem; }
+  /* arrow-only button keeps the price readable on narrow tiles */
+  .btn-card-view {
+    font-size: 0;
+    gap: 0;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    flex: none;
+    justify-content: center;
+  }
+  .btn-card-view svg {
+    width: 16px;
+    height: 16px;
+  }
+}

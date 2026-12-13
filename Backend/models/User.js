@@ -17,6 +17,20 @@ const userSchema = new mongoose.Schema(
       ],
       index: true
     },
+    username: {
+      type: String,
+      unique: true,
+      sparse: true,
+      lowercase: true,
+      trim: true,
+      minlength: [3, "Username must be at least 3 characters"],
+      maxlength: [30, "Username cannot exceed 30 characters"],
+      match: [
+        /^[a-z0-9._]+$/,
+        "Username can only contain letters, numbers, dots and underscores"
+      ],
+      index: true
+    },
     password: {
       type: String,
       required: [true, "Password is required"],
@@ -120,7 +134,13 @@ const userSchema = new mongoose.Schema(
     refreshToken: {
       type: String,
       select: false
-    }
+    },
+    // People (user or companion-profile ids) this member has blocked
+    blockedUsers: [{ type: mongoose.Schema.Types.ObjectId }],
+    // Explore feedback: "Interested" puts someone's posts first,
+    // "Not interested" hides them from Explore
+    interestedIn: [{ type: mongoose.Schema.Types.ObjectId }],
+    notInterestedIn: [{ type: mongoose.Schema.Types.ObjectId }]
   },
   {
     timestamps: true,

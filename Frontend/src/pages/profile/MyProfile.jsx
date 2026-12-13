@@ -1,6 +1,6 @@
 import "./MyProfile.css";
 import React, { useState, useRef, useEffect, useCallback } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import {
   FiCheckCircle,
@@ -13,8 +13,6 @@ import {
   FiX,
   FiCheck,
   FiImage,
-  FiUpload,
-  FiLink,
   FiStar,
   FiExternalLink,
   FiChevronLeft,
@@ -26,7 +24,13 @@ import {
   FiClock,
   FiShare2,
   FiHeart,
-  FiMessageCircle
+  FiMessageCircle,
+  FiCalendar,
+  FiUsers,
+  FiHelpCircle,
+  FiSlash,
+  FiUserPlus,
+  FiLogOut
 } from "react-icons/fi";
 import {
   fetchMyReviewsApi,
@@ -35,7 +39,10 @@ import {
   fetchPhotoInteractionsApi
 } from "../../services/apiService";
 import { uploadImageToCloudinary } from "../../services/uploadService";
+import Media from "../../components/media/Media";
+import { isVideoUrl, MAX_UPLOAD_BYTES } from "../../utils/media";
 import { useSocket } from "../../context/SocketContext";
+import { useConnectInbox, loadConnectInbox, formatConnects } from "../../utils/connections";
 import SubscriptionModal from "../../components/subscription/SubscriptionModal";
 import KycVerificationModal from "../../components/verification/KycVerificationModal";
 import PostDetailModal from "../../components/social/PostDetailModal";
@@ -44,7 +51,13 @@ const DEFAULT_DP =
   "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=500";
 
 const MyProfile = () => {
-  const { user, profile, wallet, updateProfileState } = useAuth();
+  const { user, profile, wallet, updateProfileState, logout } = useAuth();
+  const connectInbox = useConnectInbox();
+  useEffect(() => {
+    loadConnectInbox();
+  }, []);
+  const navigate = useNavigate();
+  const location = useLocation();
   const { socket } = useSocket() || {};
 
   /* ---------------- Profile data ---------------- */
@@ -88,8 +101,6 @@ const MyProfile = () => {
   const [saving, setSaving] = useState(false);
 
   const [sheet, setSheet] = useState(null); // null | "dp" | "photo"
-  const [source, setSource] = useState("file"); // file | url
-  const [urlInput, setUrlInput] = useState("");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   const [confirmBox, setConfirmBox] = useState(null);
@@ -177,15 +188,21 @@ const MyProfile = () => {
 
   const closeSheet = () => {
     setSheet(null);
-    setUrlInput("");
-    setSource("file");
   };
 
   const openSheet = (kind = "photo") => {
-    setSource("file");
-    setUrlInput("");
     setSheet(kind);
   };
+
+  // Header "+" → New post lands here with the upload sheet already open
+  useEffect(() => {
+    if (location.state?.create === "post") {
+      setTab("photos");
+      openSheet("photo");
+      navigate(location.pathname, { replace: true, state: null });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.state]);
 
   /* ---------------- Photo / DP actions ---------------- */
   const addPhotoValue = (value, kind) => {
@@ -198,7 +215,7 @@ const MyProfile = () => {
   };
 
   const handleSetAsDp = (idx) => {
-    if (idx === 0) return;
+    if (idx === 0 || isVideoUrl(photos[idx])) return;
     const selected = photos[idx];
     const rest = photos.filter((_, i) => i !== idx);
     commitPhotos([selected, ...rest], "Profile picture updated");
@@ -213,7 +230,15 @@ const MyProfile = () => {
       title: "Delete this photo?",
       message: "It will be removed from your public profile.",
       onConfirm: () => {
-        commitPhotos(photos.filter((_, i) => i !== idx), "Photo deleted");
+        const rest = photos.filter((_, i) => i !== idx);
+        const photoIdx = rest.findIndex((u) => !isVideoUrl(u));
+        if (photoIdx === -1) {
+          showToast("Keep at least one photo as your profile picture", "error");
+          return;
+        }
+        // the profile picture is always the first photo, never a video
+        const next = photoIdx === 0 ? rest : [rest[photoIdx], ...rest.filter((_, i) => i !== photoIdx)];
+        commitPhotos(next, isVideoUrl(photos[idx]) ? "Video deleted" : "Photo deleted");
       }
     });
   };
@@ -223,6 +248,17 @@ const MyProfile = () => {
     const file = e.target.files?.[0];
     if (!file) return;
     const kind = sheet || "photo";
+    const isVideo = file.type.startsWith("video/");
+    if (kind === "dp" && isVideo) {
+      showToast("Your profile picture has to be a photo", "error");
+      e.target.value = "";
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      showToast("Photos and videos must be 10 MB or smaller", "error");
+      e.target.value = "";
+      return;
+    }
     setUploadingPhoto(true);
     try {
       const uploaded = await uploadImageToCloudinary(file, "profiles");
@@ -233,13 +269,6 @@ const MyProfile = () => {
       setUploadingPhoto(false);
       e.target.value = "";
     }
-  };
-
-  const handleUrlSubmit = (e) => {
-    e.preventDefault();
-    const value = urlInput.trim();
-    if (!value) return;
-    addPhotoValue(value, sheet || "photo");
   };
 
   /* ---------------- Interests ---------------- */
@@ -389,10 +418,15 @@ const MyProfile = () => {
             <strong>{photos.length}</strong>
             <span>Photos</span>
           </div>
-          <div className="vp-stat">
-            <strong>4.9 ★</strong>
-            <span>Rating</span>
-          </div>
+          <Link to="/connects" className="vp-stat vp-stat-link" title="Your connects and requests">
+            <strong>
+              {formatConnects(connectInbox.count)}
+              {connectInbox.requests.length > 0 && (
+                <span className="vp-stat-dot" aria-label={`${connectInbox.requests.length} new requests`} />
+              )}
+            </strong>
+            <span>Connects</span>
+          </Link>
           <div className="vp-stat">
             <strong>₹{Number(profile?.hourlyRate || hourlyRate).toLocaleString()}</strong>
             <span>Per hour</span>
@@ -413,6 +447,19 @@ const MyProfile = () => {
           </div>
         </div>
       </section>
+
+      {/* ===== Phone: VIP pass right under the header (laptop keeps the header dropdown) ===== */}
+      <div className="vp-hub vp-hub-top d-lg-none">
+        <button type="button" className="vp-hub-pass" onClick={() => setShowSubModal(true)}>
+          <span className="vp-hub-pass-ic"><FiStar size={18} /></span>
+          <span className="vp-hub-pass-txt">
+            <strong>{subscription?.active ? `${subscription.planName} member` : "Velora VIP pass"}</strong>
+            <small>{subscription?.active ? "Manage your membership" : "Unlock chat with your matches"}</small>
+          </span>
+          <FiChevronRight size={18} />
+        </button>
+
+      </div>
 
       {/* 18+ Government ID & KYC Status Banner */}
       <div className={`vp-kyc-card ${kycData?.verified ? "is-verified" : "is-pending"}`}>
@@ -505,7 +552,7 @@ const MyProfile = () => {
               className="vp-btn vp-btn-primary"
               onClick={() => openSheet("photo")}
             >
-              <FiPlus size={16} /> Add photo
+              <FiPlus size={16} /> Add post
             </button>
           </div>
 
@@ -520,7 +567,7 @@ const MyProfile = () => {
                   style={{ cursor: "pointer" }}
                   onClick={() => setPostModalIdx(idx)}
                 >
-                  <img src={p} alt={`Photo ${idx + 1}`} loading="lazy" />
+                  <Media src={p} alt={`Post ${idx + 1}`} loading="lazy" />
                   {idx === 0 && (
                     <span className="vp-photo-badge">
                       <FiStar size={12} /> Profile picture
@@ -542,7 +589,7 @@ const MyProfile = () => {
                           <FiMessageCircle size={12} /> {cLen}
                         </span>
                       </button>
-                      {idx !== 0 && (
+                      {idx !== 0 && !isVideoUrl(p) && (
                         <button
                           type="button"
                           className="vp-mini"
@@ -697,6 +744,51 @@ const MyProfile = () => {
         </section>
       )}
 
+      {/* ===== Phone account menu: after About/Photos/Reviews ===== */}
+      <nav className="vp-hub vp-hub-menu d-lg-none" aria-label="Account">
+        <ul className="vp-hub-list">
+          {[
+            { to: "/bookings", icon: FiCalendar, label: "My bookings" },
+            { to: "/dates", icon: FiHeart, label: "Dates & requests" },
+            { to: "/matches", icon: FiUsers, label: "Matches" },
+            { to: "/messages", icon: FiMessageCircle, label: "Messages" },
+            {
+              to: "/connects",
+              icon: FiUserPlus,
+              label: "Connects & requests",
+              badge: connectInbox.requests.length
+            },
+            { to: "/safety", icon: FiShield, label: "SafeTrack™ safety hub" },
+            ...(user?.role === "COMPANION"
+              ? [{ to: "/companion/dashboard", icon: FiBriefcase, label: "Companion dashboard" }]
+              : []),
+            ...(user?.role === "ADMIN" ? [{ to: "/admin", icon: FiLock, label: "Admin" }] : []),
+            { to: "/blocked", icon: FiSlash, label: "Blocked accounts" },
+            { to: "/faq", icon: FiHelpCircle, label: "Help & FAQ" }
+          ].map(({ to, icon: Icon, label, badge }) => (
+            <li key={to}>
+              <Link to={to} className="vp-hub-row">
+                <span className="vp-hub-ic"><Icon size={18} /></span>
+                <span className="vp-hub-label">{label}</span>
+                {badge > 0 && <span className="vp-hub-badge">{badge}</span>}
+                <FiChevronRight size={17} className="vp-hub-chev" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+
+        <button
+          type="button"
+          className="vp-hub-logout"
+          onClick={() => {
+            logout();
+            navigate("/login");
+          }}
+        >
+          <FiLogOut size={17} /> Log out
+        </button>
+      </nav>
+
       {/* ===== Upload sheet (DP / Photo) ===== */}
       {sheet && (
         <div className="vp-overlay" onClick={closeSheet}>
@@ -704,7 +796,7 @@ const MyProfile = () => {
             <div className="vp-sheet-handle" />
             <div className="vp-sheet-head">
               <h3>
-                {sheet === "dp" ? "Change profile picture" : "Add a photo"}
+                {sheet === "dp" ? "Change profile picture" : "New post"}
               </h3>
               <button type="button" className="vp-close" onClick={closeSheet} aria-label="Close">
                 <FiX size={18} />
@@ -720,54 +812,31 @@ const MyProfile = () => {
               </div>
             )}
 
-            <div className="vp-seg-control">
-              <button
-                type="button"
-                className={source === "file" ? "is-active" : ""}
-                onClick={() => setSource("file")}
-              >
-                <FiUpload size={15} /> Upload Photo
-              </button>
-              <button
-                type="button"
-                className={source === "url" ? "is-active" : ""}
-                onClick={() => setSource("url")}
-              >
-                <FiLink size={15} /> Photo Link
-              </button>
-            </div>
-
-            {source === "file" ? (
-              <label className="vp-drop">
-                <span className="vp-drop-icon">
-                  <FiImage size={24} />
-                </span>
-                <strong>{uploadingPhoto ? "Uploading to Cloudinary..." : "Choose photo from device"}</strong>
-                <small>{uploadingPhoto ? "Please wait a moment" : "JPG, PNG or WebP"}</small>
-                <input
-                  type="file"
-                  accept="image/*"
-                  disabled={uploadingPhoto}
-                  onChange={handleFile}
-                />
-              </label>
-            ) : (
-              <form onSubmit={handleUrlSubmit}>
-                <label className="vp-field">
-                  <span>Photo link (URL)</span>
-                  <input
-                    type="url"
-                    required
-                    placeholder="https://images.unsplash.com/..."
-                    value={urlInput}
-                    onChange={(e) => setUrlInput(e.target.value)}
-                  />
-                </label>
-                <button type="submit" className="vp-btn vp-btn-primary vp-block">
-                  {sheet === "dp" ? "Set as profile picture" : "Add photo"}
-                </button>
-              </form>
-            )}
+            <label className="vp-drop">
+              <span className="vp-drop-icon">
+                <FiImage size={24} />
+              </span>
+              <strong>
+                {uploadingPhoto
+                  ? "Uploading…"
+                  : sheet === "dp"
+                  ? "Choose a photo from your device"
+                  : "Choose a photo or video from your device"}
+              </strong>
+              <small>
+                {uploadingPhoto
+                  ? "Please wait a moment"
+                  : sheet === "dp"
+                  ? "JPG, PNG or WebP, up to 10 MB"
+                  : "Photo or video (MP4, MOV, WebM), up to 10 MB"}
+              </small>
+              <input
+                type="file"
+                accept={sheet === "dp" ? "image/*" : "image/*,video/mp4,video/webm,video/quicktime"}
+                disabled={uploadingPhoto}
+                onChange={handleFile}
+              />
+            </label>
           </div>
         </div>
       )}
