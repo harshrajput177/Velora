@@ -21,7 +21,10 @@ import {
 } from "react-icons/fi";
 import "./RecentPostsFeed.css";
 import Media from "../media/Media";
+<<<<<<< HEAD
 import { personalizeInteraction } from "../../utils/photoInteraction";
+=======
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
 
 const timeAgo = (dateStr) => {
   if (!dateStr) return "";

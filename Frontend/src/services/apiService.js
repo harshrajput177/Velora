@@ -299,12 +299,15 @@ export const fetchConnectStatusApi = async (targetId) => {
   return res?.data;
 };
 
+<<<<<<< HEAD
 // many profiles at once: { [id]: { status, count, connectable, userId } }
 export const fetchConnectStatusBatchApi = async (ids) => {
   const res = await api.get("/connections/status", { params: { ids: ids.join(",") } });
   return res?.data?.statuses || {};
 };
 
+=======
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
 export const sendConnectRequestApi = async (targetId) => {
   const res = await api.post(`/connections/${targetId}`);
   return res?.data;

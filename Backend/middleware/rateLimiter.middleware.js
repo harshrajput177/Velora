@@ -61,6 +61,7 @@ const storyReplyLimiter = rateLimit({
   }
 });
 
+<<<<<<< HEAD
 /**
  * Connect requests — 60 req / 15 min per IP (stops request spam)
  */
@@ -92,3 +93,6 @@ const commentLimiter = rateLimit({
 });
 
 module.exports = { generalLimiter, authLimiter, bookingLimiter, storyReplyLimiter, connectLimiter, commentLimiter };
+=======
+module.exports = { generalLimiter, authLimiter, bookingLimiter, storyReplyLimiter };
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07

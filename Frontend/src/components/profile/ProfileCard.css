@@ -811,6 +811,7 @@
     height: 16px;
   }
 }
+<<<<<<< HEAD
 
 /* Connect action on cards */
 .pc-connect { display: inline-flex; }
@@ -906,3 +907,5 @@
   .profile-card-compact .compact-pill-photos { font-size: 0.78rem; padding: 4px 10px; }
   .profile-card-compact .compact-like-btn { top: 12px; right: 12px; width: 38px; height: 38px; }
 }
+=======
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07

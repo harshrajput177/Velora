@@ -15,10 +15,13 @@ import {
 import { createStoryApi } from "../../services/apiService";
 import { uploadImageToCloudinary } from "../../services/uploadService";
 import { MAX_UPLOAD_BYTES, STORY_MAX_SECONDS, trimmedVideoUrl } from "../../utils/media";
+<<<<<<< HEAD
 import { canMakeClip, makeStoryClip, preferMp4Delivery } from "../../utils/videoClip";
 
 // Bigger phone videos are cut to the chosen 15 s and shrunk before upload.
 const MAX_SOURCE_VIDEO_BYTES = 500 * 1024 * 1024;
+=======
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
 import VideoTrimmer from "./VideoTrimmer";
 import StoryAudienceSheet from "./StoryAudienceSheet";
 
@@ -48,6 +51,23 @@ const STORY_GRADIENTS = [
 
 const DEFAULT_AVATAR =
   PLACEHOLDER_AVATAR;
+
+/** Reads a video file's length in seconds (0 if the browser can't tell). */
+const readVideoSeconds = (file) =>
+  new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const v = document.createElement("video");
+    v.preload = "metadata";
+    v.onloadedmetadata = () => {
+      URL.revokeObjectURL(url);
+      resolve(Number.isFinite(v.duration) ? v.duration : 0);
+    };
+    v.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(0);
+    };
+    v.src = url;
+  });
 
 /** Reads a video file's length in seconds (0 if the browser can't tell). */
 const readVideoSeconds = (file) =>
@@ -127,8 +147,13 @@ export default function CreateStoryModal({ onClose, onCreated }) {
       toast.error("Choose a photo or a video.");
       return;
     }
+<<<<<<< HEAD
     if (!isVideo && file.size > MAX_UPLOAD_BYTES) {
       toast.error("Photos must be 10 MB or smaller.");
+=======
+    if (file.size > MAX_UPLOAD_BYTES) {
+      toast.error("Photos and videos must be 10 MB or smaller.");
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
       return;
     }
     if (isVideo && file.size > MAX_SOURCE_VIDEO_BYTES) {
@@ -164,6 +189,19 @@ export default function CreateStoryModal({ onClose, onCreated }) {
         if (fileInputRef.current) fileInputRef.current.value = "";
         return;
       }
+    } else if (localVideo) {
+      URL.revokeObjectURL(localVideo);
+      setLocalVideo("");
+    }
+
+    if (isVideo) {
+      const seconds = await readVideoSeconds(file);
+      if (localVideo) URL.revokeObjectURL(localVideo);
+      setLocalVideo(URL.createObjectURL(file));
+      setVideoSeconds(seconds);
+      setTrim({ start: 0, end: Math.min(seconds || STORY_MAX_SECONDS, STORY_MAX_SECONDS) });
+      setMediaKind("video");
+      setMode("image");
     } else if (localVideo) {
       URL.revokeObjectURL(localVideo);
       setLocalVideo("");
@@ -206,7 +244,11 @@ export default function CreateStoryModal({ onClose, onCreated }) {
     e?.preventDefault?.();
     const cleanText = text.trim();
 
+<<<<<<< HEAD
     if (mode === "image" && !mediaUrl.trim() && !pendingVideo && !cleanText) {
+=======
+    if (mode === "image" && !mediaUrl.trim() && !cleanText) {
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
       toast.error("Choose a photo or video, or switch to Aa text.");
       return;
     }
@@ -245,6 +287,7 @@ export default function CreateStoryModal({ onClose, onCreated }) {
       }
 
       await createStoryApi({
+<<<<<<< HEAD
         type: mode === "image" && finalUrl ? mediaKind : "text",
         mediaUrl:
           mode !== "image"
@@ -253,6 +296,16 @@ export default function CreateStoryModal({ onClose, onCreated }) {
               (trim.start > 0.05 || trim.end < videoSeconds - 0.05)
             ? trimmedVideoUrl(finalUrl, trim.start, trim.end)
             : finalUrl,
+=======
+        type: mode === "image" && mediaUrl.trim() ? mediaKind : "text",
+        mediaUrl:
+          mode !== "image"
+            ? ""
+            : mediaKind === "video" && videoSeconds > 0 &&
+              (trim.start > 0.05 || trim.end < videoSeconds - 0.05)
+            ? trimmedVideoUrl(mediaUrl.trim(), trim.start, trim.end)
+            : mediaUrl.trim(),
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
         text: cleanText,
         bgGradient,
         textColor: "#ffffff",
@@ -280,7 +333,11 @@ export default function CreateStoryModal({ onClose, onCreated }) {
     !uploading &&
     !submitting &&
     (audience !== "selected" || selectedPeople.length > 0) &&
+<<<<<<< HEAD
     ((mode === "image" && (mediaUrl.trim() || pendingVideo || text.trim())) ||
+=======
+    ((mode === "image" && (mediaUrl.trim() || text.trim())) ||
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
       (mode === "text" && text.trim()));
 
   return (
@@ -450,7 +507,11 @@ export default function CreateStoryModal({ onClose, onCreated }) {
                   <FiCamera size={30} />
                 </div>
                 <h3>{uploading ? "Uploading…" : "Add to your story"}</h3>
+<<<<<<< HEAD
                 <p>Tap to choose a photo or video, or drag it here. For long videos you pick 15 seconds.</p>
+=======
+                <p>Tap to choose a photo or video, or drag it here. Up to 10 MB.</p>
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
               </div>
             )
           ) : (
@@ -489,6 +550,7 @@ export default function CreateStoryModal({ onClose, onCreated }) {
           {mode === "image" && mediaKind === "video" && uploading && (
             <p className="ig-csm-upload-note">Uploading video… you can pick the part to share meanwhile.</p>
           )}
+<<<<<<< HEAD
           {mode === "image" && pendingVideo && preparing !== null && (
             <div className="ig-csm-prep" role="status" aria-live="polite">
               <span className="ig-csm-prep-bar">
@@ -497,6 +559,8 @@ export default function CreateStoryModal({ onClose, onCreated }) {
               {preparing < 1 ? "Preparing your video… keep this screen open" : "Uploading…"}
             </div>
           )}
+=======
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
           {/* Gradient Swatches in Text Mode */}
           {mode === "text" && (
             <div className="ig-csm-swatch-row">
@@ -571,11 +635,15 @@ export default function CreateStoryModal({ onClose, onCreated }) {
             >
               <img src={myAvatar} alt="" className="ig-csm-share-avatar" />
               <span>
+<<<<<<< HEAD
                 {preparing !== null && preparing < 1
                   ? `Preparing ${Math.round(preparing * 100)}%`
                   : preparing === 1 && submitting
                   ? "Uploading…"
                   : submitting
+=======
+                {submitting
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
                   ? "Sharing…"
                   : audience === "selected"
                   ? "Selected people"

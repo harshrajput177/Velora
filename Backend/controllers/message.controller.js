@@ -53,7 +53,11 @@ const openDirectConversation = async (req, res, otherUserId) => {
     conversation = await Conversation.create({ participants: [req.user._id, otherUserId] });
   }
 
+<<<<<<< HEAD
   await conversation.populate("participants", "firstName lastName username photos role");
+=======
+  await conversation.populate("participants", "firstName lastName username photos email role");
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
   return ApiResponse.ok(res, { conversation }, "Conversation ready.");
 };
 
@@ -112,7 +116,11 @@ const openConversation = asyncHandler(async (req, res) => {
   }
 
   await conversation.populate("companion", "firstName lastName photos area availableNow rating user");
+<<<<<<< HEAD
   await conversation.populate("participants", "firstName lastName username photos role");
+=======
+  await conversation.populate("participants", "firstName lastName username photos email role");
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
 
   return ApiResponse.ok(res, { conversation }, "Conversation ready.");
 });
@@ -127,7 +135,11 @@ const getConversations = asyncHandler(async (req, res) => {
   })
     .sort({ updatedAt: -1 })
     .populate("companion", "firstName lastName photos area availableNow rating user")
+<<<<<<< HEAD
     .populate("participants", "firstName lastName username photos role")
+=======
+    .populate("participants", "firstName lastName username photos email role")
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
     .lean();
 
   // The stored lastMessage snapshot can outlive a disappearing message, so the

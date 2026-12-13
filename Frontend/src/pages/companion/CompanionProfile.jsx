@@ -53,12 +53,32 @@ import { useSocket } from "../../context/SocketContext";
 import CompanionBookingModal from "../../components/companion/CompanionBookingModal";
 import SubscriptionModal from "../../components/subscription/SubscriptionModal";
 import ConnectButton, { ConnectCount } from "../../components/connect/ConnectButton";
+<<<<<<< HEAD
+=======
+import { useConnection } from "../../utils/connections";
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
 import PostDetailModal from "../../components/social/PostDetailModal";
 import { personalizeInteraction } from "../../utils/photoInteraction";
 import { PLACEHOLDER_AVATAR, initialsAvatar } from "../../utils/avatar";
 
 const FALLBACK_PHOTO =
   PLACEHOLDER_AVATAR;
+
+/** Connect count + button under the photos. Hidden for profiles that can't take requests. */
+const ConnectRow = ({ targetId, name, isOwner, className = "" }) => {
+  const conn = useConnection(targetId);
+  if (conn.loading || conn.error || (!conn.connectable && !conn.count)) return null;
+  return (
+    <div className={`cp-card cp-connect-row ${className}`}>
+      <ConnectCount targetId={targetId} />
+      {isOwner ? (
+        <span className="cp-connect-note">Only the number is public</span>
+      ) : (
+        <ConnectButton targetId={targetId} name={name} size="sm" />
+      )}
+    </div>
+  );
+};
 
 const CompanionProfile = () => {
   const { id } = useParams();
@@ -682,6 +702,7 @@ const CompanionProfile = () => {
             </div>
           )}
 
+<<<<<<< HEAD
           {/* Mobile: connects + actions under the photo */}
           <div className="cp-social-mobile">
             <p className="cp-social-meta">
@@ -704,6 +725,15 @@ const CompanionProfile = () => {
               </div>
             )}
           </div>
+=======
+          {/* Connects: only the count is public, never the list */}
+          <ConnectRow
+            targetId={String(companion.user?._id || companion.user || companion._id || companion.id)}
+            name={companion.firstName || "them"}
+            isOwner={isOwner}
+            className="d-lg-none"
+          />
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
 
           {/* Quick stats */}
           <div className="cp-card cp-stats">
@@ -727,6 +757,7 @@ const CompanionProfile = () => {
             </div>
           </div>
 
+<<<<<<< HEAD
           {/* About */}
           {(companion.occupation || bioText || aboutTags.length > 0) && (
             <section className="cp-card cp-pad cp-about-card">
@@ -746,6 +777,35 @@ const CompanionProfile = () => {
                 <ul className="cp-about-tags" aria-label="Interests">
                   {aboutTags.map((t) => (
                     <li key={t}>{t}</li>
+=======
+          {/* About & Interests Card */}
+          <section className="cp-card cp-pad cp-about-card">
+            <h2 className="cp-h2">
+              <FiUser size={18} className="cp-rose" /> About {companion.firstName}
+            </h2>
+            {companion.occupation && (
+              <p className="cp-job">
+                <FiBriefcase size={14} /> {companion.occupation}
+              </p>
+            )}
+            <p className={`cp-bio ${!bioOpen && bioText.length > 150 ? "is-clamped" : ""}`}>
+              {bioText}
+            </p>
+            {bioText.length > 150 && (
+              <button type="button" className="cp-readmore" onClick={() => setBioOpen((o) => !o)}>
+                {bioOpen ? "Show less" : "Read more"}
+              </button>
+            )}
+
+            {companion.interests && companion.interests.length > 0 && (
+              <>
+                <h3 className="cp-h3">Interests &amp; Passions</h3>
+                <div className="cp-tags">
+                  {companion.interests.map((item, i) => (
+                    <span key={i} className="cp-tag">
+                      {item}
+                    </span>
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
                   ))}
                 </ul>
               )}
@@ -1114,6 +1174,13 @@ const CompanionProfile = () => {
             )}
 
             {/* Price */}
+            <ConnectRow
+              targetId={String(companion.user?._id || companion.user || companion._id || companion.id)}
+              name={companion.firstName || "them"}
+              isOwner={isOwner}
+              className="cp-connect-inline d-none d-lg-flex"
+            />
+
             <div className="cp-price">
               <div>
                 <span className="cp-price-label">Hourly fee</span>

@@ -8,6 +8,24 @@ const { ensureCloudinaryUrl, isCloudinaryUrl, isDataUri } = require("../services
 const { emitEvent } = require("../socket");
 const { hiddenIdsFor, isBlockedBetween } = require("../utils/social");
 const { areConnected, connectedIdsOf } = require("../utils/connections");
+<<<<<<< HEAD
+=======
+
+const MAX_SELECTED_VIEWERS = 300;
+
+/** Owner always; otherwise not blocked either way, and in the audience. */
+const canSeeStory = async (story, user) => {
+  const ownerId = String(story.user?._id || story.user);
+  if (user?._id && String(user._id) === ownerId) return true;
+  if (story.audience === "selected") {
+    if (!user?._id) return false;
+    if (!(story.allowedViewers || []).some((id) => String(id) === String(user._id))) return false;
+  }
+  if (story.audience === "connects" && !(await areConnected(ownerId, user?._id))) return false;
+  const ownerKeys = [ownerId, story.companion?._id || story.companion].filter(Boolean).map(String);
+  return !(await isBlockedBetween(user, ownerKeys));
+};
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
 
 const MAX_SELECTED_VIEWERS = 300;
 const DEFAULT_GRADIENT = "linear-gradient(135deg, #e11d48 0%, #9333ea 100%)";
@@ -288,8 +306,13 @@ exports.createStory = asyncHandler(async (req, res) => {
     type: storyType,
     mediaUrl: finalMediaUrl,
     text: cleanText,
+<<<<<<< HEAD
     bgGradient: safeGradient(bgGradient),
     textColor: safeColor(textColor),
+=======
+    bgGradient: bgGradient || "linear-gradient(135deg, #e11d48 0%, #9333ea 100%)",
+    textColor: textColor || "#ffffff",
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
     audience: storyAudience,
     allowedViewers: selectedIds,
     expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000)
@@ -378,6 +401,20 @@ exports.toggleStoryLike = asyncHandler(async (req, res) => {
   }
   if (!(await canSeeStory(story, req.user))) {
     throw ApiError.notFound("Story not found or expired.");
+<<<<<<< HEAD
+=======
+  }
+
+  const userId = String(req.user._id);
+  const idx = story.likes.findIndex((id) => String(id) === userId);
+  let likedByMe = false;
+
+  if (idx >= 0) {
+    story.likes.splice(idx, 1);
+  } else {
+    story.likes.push(req.user._id);
+    likedByMe = true;
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
   }
 
   const uid = req.user._id;
@@ -454,6 +491,7 @@ exports.replyToStory = asyncHandler(async (req, res) => {
   }
 
   const companion = await Companion.findOne({ user: req.user._id })
+<<<<<<< HEAD
     .select("firstName lastName photos")
     .lean();
 
@@ -473,11 +511,28 @@ exports.replyToStory = asyncHandler(async (req, res) => {
     { returnDocument: "after", projection: { replies: 1 } }
   ).lean();
   if (!updated) throw ApiError.notFound("Story not found or expired.");
+=======
+    .select("name photos")
+    .lean();
+
+  story.replies.push({
+    user: req.user._id,
+    userName: getDisplayName(req.user, companion),
+    userPhoto: getAvatarUrl(req.user, companion),
+    text,
+    sentAt: new Date()
+  });
+  await story.save();
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
 
   emitEvent("story:updated", {
     storyId: String(story._id),
     userId: ownerId,
+<<<<<<< HEAD
     repliesCount: updated.replies.length
+=======
+    repliesCount: story.replies.length
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
   });
 
   res.status(201).json(

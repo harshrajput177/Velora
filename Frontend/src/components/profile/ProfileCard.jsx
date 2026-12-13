@@ -63,7 +63,11 @@ const ProfileCard = ({
   const companionId = profile.userId || profile.id;
   const connectTargetId = String(companionUserId || profile._id || profile.id || "");
   const photoCount = Array.isArray(profile.photos) ? profile.photos.length : 1;
+<<<<<<< HEAD
   const primaryPhoto = firstPhoto(profile.photos, initialsAvatar(profile.firstName) || FALLBACK_PHOTO);
+=======
+  const primaryPhoto = firstPhoto(profile.photos, FALLBACK_PHOTO);
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
 
   const handleCardClick = (e) => {
     if (e.target.closest("button")) return;

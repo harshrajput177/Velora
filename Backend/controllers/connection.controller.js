@@ -1,4 +1,7 @@
+<<<<<<< HEAD
 const mongoose = require("mongoose");
+=======
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
 const Connection = require("../models/Connection");
 const User = require("../models/User");
 const Companion = require("../models/Companion");
@@ -206,6 +209,7 @@ const getRequests = asyncHandler(async (req, res) => {
   return ApiResponse.ok(res, { requests, accepted: acceptedList, count }, "Connect requests.");
 });
 
+<<<<<<< HEAD
 
 
 /** -------------------------------------------------------------------
@@ -292,6 +296,9 @@ const getStatusBatch = asyncHandler(async (req, res) => {
 
 module.exports = {
   getStatusBatch,
+=======
+module.exports = {
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
   getStatus,
   sendRequest,
   acceptRequest,

@@ -965,6 +965,7 @@
   background: var(--v-surface);
 }
 
+<<<<<<< HEAD
 /* ===== Connects count (next to the name) ===== */
 .cp-id-connects { display: inline-block; margin-top: 6px; font-size: .84rem; }
 .cp-id-connects strong { font-size: .98rem; margin-right: 0; }
@@ -1024,4 +1025,25 @@
 @media (max-width: 991px) {
   .cp-social-desk { display: none; }
   .cp-social-mobile { display: block; order: 1; margin: -4px 0 16px; }
+=======
+/* ===== Connects row ===== */
+.cp-connect-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px 12px 18px;
+  margin-bottom: 12px;
+  border-radius: var(--v-r-lg);
+}
+.cp-connect-note {
+  font-size: 0.78rem;
+  color: var(--v-muted, #7a6b84);
+}
+.cp-connect-row.cp-connect-inline {
+  box-shadow: none;
+  border: 1px solid var(--v-line, #ece3ef);
+  margin: 14px 0 12px;
+  padding: 10px 10px 10px 14px;
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
 }

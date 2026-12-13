@@ -433,11 +433,15 @@ const MyProfile = () => {
             <span>Connects</span>
           </Link>
           <div className="vp-stat">
+<<<<<<< HEAD
             <strong>
               {Number(profile?.hourlyRate || hourlyRate) > 0
                 ? `₹${Number(profile?.hourlyRate || hourlyRate).toLocaleString()}`
                 : "—"}
             </strong>
+=======
+            <strong>₹{Number(profile?.hourlyRate || hourlyRate).toLocaleString()}</strong>
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
             <span>Per hour</span>
           </div>
           <div className="vp-wallet cursor-pointer" onClick={() => setShowSubModal(true)} style={{ cursor: "pointer" }} title="Manage Velora VIP Membership Pass">

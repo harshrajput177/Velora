@@ -641,7 +641,11 @@ export default function StoryViewerModal({
                 {currentStory.replies?.length > 0 ? (
                   currentStory.replies.map((r) => (
                     <div key={r._id} className="ig-svm-reply-row">
+<<<<<<< HEAD
                       <img src={r.userPhoto || initialsAvatar(r.userName)} alt={r.userName} />
+=======
+                      <img src={r.userPhoto || DEFAULT_AVATAR} alt={r.userName} />
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
                       <div className="ig-svm-reply-body">
                         <div className="ig-svm-reply-meta">
                           <strong>{r.userName}</strong>

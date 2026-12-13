@@ -1936,6 +1936,7 @@
 @media (min-width: 641px) and (max-width: 1023px) {
   .vl-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 }
+<<<<<<< HEAD
 
 /* Hero deck when there are no listings yet: honest, no stock people */
 .vl-deck-empty {
@@ -1976,3 +1977,5 @@
   .vl-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .vl-skel { height: 380px; }
 }
+=======
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07

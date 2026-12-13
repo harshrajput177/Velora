@@ -2,7 +2,10 @@ import React, { useState, useEffect } from "react";
 import { FiX, FiCheckCircle, FiMapPin, FiStar, FiShield, FiLock, FiBriefcase } from "react-icons/fi";
 import "./CompanionDetailModal.css";
 import Media from "../media/Media";
+<<<<<<< HEAD
 import { PLACEHOLDER_AVATAR, initialsAvatar } from "../../utils/avatar";
+=======
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
 
 const FALLBACK_PHOTO = PLACEHOLDER_AVATAR;
 

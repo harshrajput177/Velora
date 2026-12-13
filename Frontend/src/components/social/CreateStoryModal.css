@@ -439,6 +439,7 @@
   background: #7c3aed;
   border-color: #7c3aed;
 }
+<<<<<<< HEAD
 
 /* preparing a long video (cut + shrink before upload) */
 .ig-csm-prep {
@@ -467,3 +468,5 @@
   background: var(--v-rose, #e5245e);
   transition: width 0.25s linear;
 }
+=======
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07

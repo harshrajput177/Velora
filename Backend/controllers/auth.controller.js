@@ -134,6 +134,18 @@ const register = asyncHandler(async (req, res) => {
     finalUsername = await generateUniqueUsername(firstName || emailPrefix);
   }
 
+  let finalUsername = "";
+  if (username && String(username).trim()) {
+    finalUsername = normalizeUsername(username);
+    const existingUsername = await User.findOne({ username: finalUsername }).select("_id").lean();
+    if (existingUsername) {
+      throw ApiError.conflict("This username is already taken. Please choose another.");
+    }
+  } else {
+    const emailPrefix = email.split("@")[0];
+    finalUsername = await generateUniqueUsername(firstName || emailPrefix);
+  }
+
   // Only the photo the person uploads. No photo means no picture (the app shows initials).
   let resolvedPhotos = Array.isArray(photos) && photos.length > 0
     ? (await Promise.all(photos.map((p) => ensureCloudinaryUrl(p, "profiles")))).filter(Boolean)

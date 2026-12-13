@@ -1,7 +1,10 @@
 import { useEffect, useSyncExternalStore } from "react";
 import {
   fetchConnectStatusApi,
+<<<<<<< HEAD
   fetchConnectStatusBatchApi,
+=======
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
   sendConnectRequestApi,
   acceptConnectApi,
   declineConnectApi,
@@ -50,6 +53,7 @@ const applyResult = (targetId, data) => {
 };
 
 const inflight = new Map();
+<<<<<<< HEAD
 
 /* Cards ask for their status one by one; collect those asks for a moment and
    send them as one request (falls back to single calls on an older backend). */
@@ -57,6 +61,15 @@ let queue = new Map(); // id -> { resolve }
 let timer = null;
 const single = (targetId) =>
   fetchConnectStatusApi(targetId)
+=======
+export const loadConnection = (targetId, force = false) => {
+  if (!targetId) return Promise.resolve(null);
+  const cached = state.byTarget[targetId];
+  if (cached && !cached.loading && !force) return Promise.resolve(cached);
+  if (inflight.has(targetId)) return inflight.get(targetId);
+  if (!cached) putTarget(targetId, { loading: true });
+  const p = fetchConnectStatusApi(targetId)
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
     .then((data) => {
       applyResult(targetId, data);
       return data;
@@ -64,6 +77,7 @@ const single = (targetId) =>
     .catch(() => {
       putTarget(targetId, { loading: false, error: true });
       return null;
+<<<<<<< HEAD
     });
 
 const flush = async () => {
@@ -108,6 +122,10 @@ export const loadConnection = (targetId, force = false) => {
         if (!timer) timer = setTimeout(flush, 30);
       })
   ).finally(() => inflight.delete(targetId));
+=======
+    })
+    .finally(() => inflight.delete(targetId));
+>>>>>>> d223343f75dae98ac2d235333bcf966f94c7ce07
   inflight.set(targetId, p);
   return p;
 };
