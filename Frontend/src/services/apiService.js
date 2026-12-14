@@ -228,7 +228,7 @@ export const fetchStoriesApi = async () => {
 };
 
 export const createStoryApi = async (payload) => {
-  const res = await api.post("/stories", payload);
+  const res = await api.post("/stories", payload, { timeout: 45000 });
   return res?.data?.story;
 };
 

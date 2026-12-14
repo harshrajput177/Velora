@@ -17,7 +17,8 @@ const ALLOWED_MIME_TYPES = new Set([
 const storage = multer.memoryStorage();
 
 const fileFilter = (req, file, cb) => {
-  if (ALLOWED_MIME_TYPES.has(file.mimetype)) {
+  const mime = String(file?.mimetype || "").toLowerCase();
+  if (ALLOWED_MIME_TYPES.has(mime) || mime.startsWith("image/")) {
     cb(null, true);
   } else {
     cb(ApiError.badRequest("Only photos (JPG, PNG, WEBP, GIF, HEIC) or videos (MP4, WEBM, MOV) are allowed."), false);

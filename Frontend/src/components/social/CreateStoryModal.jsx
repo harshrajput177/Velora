@@ -49,6 +49,59 @@ const STORY_GRADIENTS = [
 const DEFAULT_AVATAR =
   PLACEHOLDER_AVATAR;
 
+/** Probes whether an unknown/extensionless File is actually a valid image in the browser. */
+const canDecodeAsImage = (file) =>
+  new Promise((resolve) => {
+    const img = new Image();
+    const objUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(objUrl);
+      resolve(true);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objUrl);
+      resolve(false);
+    };
+    img.src = objUrl;
+  });
+
+/** Compresses an image file to a JPEG Data URI (used for oversized photos & upload fallback). */
+const compressImageToDataUri = (file, maxDim = 1440, quality = 0.84) =>
+  new Promise((resolve, reject) => {
+    const img = new Image();
+    const objUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(objUrl);
+      let { width, height } = img;
+      if (width > maxDim || height > maxDim) {
+        const scale = Math.min(maxDim / width, maxDim / height);
+        width = Math.round(width * scale);
+        height = Math.round(height * scale);
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        reject(new Error("Canvas not supported"));
+        return;
+      }
+      ctx.drawImage(img, 0, 0, width, height);
+      resolve(canvas.toDataURL("image/jpeg", quality));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objUrl);
+      reject(new Error("Could not read image"));
+    };
+    img.src = objUrl;
+  });
+
+const dataUriToFile = async (dataUri, name = "story.jpg") => {
+  const res = await fetch(dataUri);
+  const blob = await res.blob();
+  return new File([blob], name, { type: "image/jpeg" });
+};
+
 /** Reads a video file's length in seconds (0 if the browser can't tell). */
 const readVideoSeconds = (file) =>
   new Promise((resolve) => {
@@ -73,6 +126,7 @@ export default function CreateStoryModal({ onClose, onCreated }) {
   const [text, setText] = useState("");
   const [bgGradient, setBgGradient] = useState(STORY_GRADIENTS[0].value);
   const [mediaKind, setMediaKind] = useState("image"); // "image" | "video"
+  const [localImage, setLocalImage] = useState(""); // blob: URL for instant photo preview
   const [localVideo, setLocalVideo] = useState(""); // blob: URL for preview + trimming
   const [videoSeconds, setVideoSeconds] = useState(0);
   const [trim, setTrim] = useState({ start: 0, end: 0 });
@@ -80,17 +134,21 @@ export default function CreateStoryModal({ onClose, onCreated }) {
   const [selectedPeople, setSelectedPeople] = useState(loadSavedPeople);
   const [showAudience, setShowAudience] = useState(false);
   const previewVideoRef = useRef(null);
+  const localImageRef = useRef("");
+  localImageRef.current = localImage;
   const localVideoRef = useRef("");
   localVideoRef.current = localVideo;
 
   // free the local preview when the sheet closes
   useEffect(() => () => {
+    if (localImageRef.current) URL.revokeObjectURL(localImageRef.current);
     if (localVideoRef.current) URL.revokeObjectURL(localVideoRef.current);
   }, []);
   const [showCaptionInput, setShowCaptionInput] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
   const [pendingVideo, setPendingVideo] = useState(null); // big video, prepared on Share
   const [preparing, setPreparing] = useState(null); // 0..1 while shrinking the clip
 
@@ -122,22 +180,42 @@ export default function CreateStoryModal({ onClose, onCreated }) {
 
   const processFile = async (file) => {
     if (!file) return;
-    const isVideo = file.type.startsWith("video/");
-    if (!file.type.startsWith("image/") && !isVideo) {
-      toast.error("Choose a photo or a video.");
-      return;
+    setErrorMsg("");
+    const lowerName = String(file.name || "").toLowerCase();
+    let isVideo =
+      file.type.startsWith("video/") || /\.(mp4|webm|mov|m4v)$/i.test(lowerName);
+    let isImage =
+      file.type.startsWith("image/") ||
+      /\.(jpe?g|png|webp|gif|heic|heif|avif|bmp|jfif)$/i.test(lowerName);
+
+    // Windows/downloads sometimes lack a file extension & MIME type (e.g. hash filenames)
+    if (!isImage && !isVideo) {
+      if (await canDecodeAsImage(file)) {
+        isImage = true;
+      } else if (await readVideoSeconds(file)) {
+        isVideo = true;
+      }
     }
-    if (!isVideo && file.size > MAX_UPLOAD_BYTES) {
-      toast.error("Photos must be 10 MB or smaller.");
+
+    if (!isImage && !isVideo) {
+      const msg = "Choose a valid photo or video file.";
+      setErrorMsg(msg);
+      toast.error(msg);
       return;
     }
     if (isVideo && file.size > MAX_SOURCE_VIDEO_BYTES) {
-      toast.error("This video is too large. Choose one under 500 MB.");
+      const msg = "This video is too large. Choose one under 500 MB.";
+      setErrorMsg(msg);
+      toast.error(msg);
       return;
     }
 
     setPendingVideo(null);
     if (isVideo) {
+      if (localImage) {
+        URL.revokeObjectURL(localImage);
+        setLocalImage("");
+      }
       const seconds = await readVideoSeconds(file);
       if (!seconds) {
         toast.error("This video couldn't be opened. Try an MP4 video.");
@@ -164,27 +242,60 @@ export default function CreateStoryModal({ onClose, onCreated }) {
         if (fileInputRef.current) fileInputRef.current.value = "";
         return;
       }
-    } else if (localVideo) {
-      URL.revokeObjectURL(localVideo);
-      setLocalVideo("");
+    } else {
+      if (localVideo) {
+        URL.revokeObjectURL(localVideo);
+        setLocalVideo("");
+      }
+      if (localImage) URL.revokeObjectURL(localImage);
+      setLocalImage(URL.createObjectURL(file));
+      setMediaKind("image");
+      setMode("image");
     }
 
     try {
       setUploading(true);
+      let fileToUpload = file;
+      let compressedDataUri = "";
+
+      // Normalize extensionless / unknown-MIME or oversized (> 8 MB) photos to a clean JPEG file
+      if (!isVideo && (file.size > 8 * 1024 * 1024 || !file.type.startsWith("image/"))) {
+        compressedDataUri = await compressImageToDataUri(file, 1440, 0.86);
+        fileToUpload = await dataUriToFile(compressedDataUri, "story.jpg");
+      }
+
       // uploadImageToCloudinary resolves to { url, publicId }, not a string
-      const uploaded = await uploadImageToCloudinary(file, "stories");
+      const uploaded = await uploadImageToCloudinary(fileToUpload, "stories");
       setMediaUrl(uploaded?.url || "");
       setMediaKind(isVideo ? "video" : "image");
       setMode("image");
     } catch (err) {
-      toast.error(err.message || "Upload failed. Please try again.");
+      // For photos, fall back to compressed Data URI so Story can still be posted seamlessly
+      if (!isVideo) {
+        try {
+          const fallbackUri = await compressImageToDataUri(file, 1080, 0.78);
+          setMediaUrl(fallbackUri);
+          setMediaKind("image");
+          setMode("image");
+          return;
+        } catch {
+          /* fall through to error toast */
+        }
+      }
+      const msg = err.message || "Upload failed. Please try again.";
+      setErrorMsg(msg);
+      toast.error(msg);
+      setLocalImage((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return "";
+      });
       if (isVideo) {
         setLocalVideo((prev) => {
           if (prev) URL.revokeObjectURL(prev);
           return "";
         });
-        setMediaUrl("");
       }
+      setMediaUrl("");
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -197,13 +308,21 @@ export default function CreateStoryModal({ onClose, onCreated }) {
 
   const handleDrop = (e) => {
     e.preventDefault();
+    e.stopPropagation();
     setIsDragging(false);
     const file = e.dataTransfer?.files?.[0];
-    if (file) processFile(file);
+    if (file) {
+      processFile(file);
+    } else {
+      const msg = "Please drop a photo or video file from your device.";
+      setErrorMsg(msg);
+      toast.error(msg);
+    }
   };
 
   const handleSubmit = async (e) => {
     e?.preventDefault?.();
+    setErrorMsg("");
     const cleanText = text.trim();
 
     if (mode === "image" && !mediaUrl.trim() && !pendingVideo && !cleanText) {
@@ -244,7 +363,7 @@ export default function CreateStoryModal({ onClose, onCreated }) {
         alreadyTrimmed = true;
       }
 
-      await createStoryApi({
+      const createdStory = await createStoryApi({
         type: mode === "image" && finalUrl ? mediaKind : "text",
         mediaUrl:
           mode !== "image"
@@ -266,10 +385,12 @@ export default function CreateStoryModal({ onClose, onCreated }) {
           ? "Shared with your connects"
           : "Shared to your story!"
       );
-      onCreated?.();
+      onCreated?.(createdStory);
       onClose?.();
     } catch (err) {
-      toast.error(err?.response?.data?.message || err.message || "Could not post story.");
+      const msg = err?.response?.data?.message || err.message || "Could not post story.";
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
       setPreparing(null);
@@ -286,19 +407,18 @@ export default function CreateStoryModal({ onClose, onCreated }) {
   return (
     <div
       className="ig-csm-backdrop"
-      onClick={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose?.();
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setIsDragging(true);
+      }}
+      onDrop={handleDrop}
       role="dialog"
       aria-modal="true"
       aria-label="Create Story"
     >
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*,video/mp4,video/webm,video/quicktime"
-        hidden
-        onChange={handleFileChange}
-      />
-
       <div
         className="ig-csm-stage"
         onClick={(e) => e.stopPropagation()}
@@ -312,11 +432,19 @@ export default function CreateStoryModal({ onClose, onCreated }) {
           background:
             mode === "text"
               ? bgGradient
-              : mediaUrl
+              : mediaUrl || localImage || localVideo
               ? "#09090d"
               : "radial-gradient(circle at 30% 20%, #272030 0%, #121218 65%, #09090d 100%)"
         }}
       >
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*,.jfif,.heic,.heif,video/mp4,video/webm,video/quicktime"
+          hidden
+          onClick={(e) => e.stopPropagation()}
+          onChange={handleFileChange}
+        />
         {/* Top Floating Controls */}
         <div className="ig-csm-top-bar">
           <button
@@ -330,7 +458,7 @@ export default function CreateStoryModal({ onClose, onCreated }) {
           </button>
 
           <div className="ig-csm-top-tools">
-            {mode === "image" && (mediaUrl || localVideo) && (
+            {mode === "image" && (mediaUrl || localImage || localVideo) && (
               <>
                 <button
                   type="button"
@@ -359,7 +487,7 @@ export default function CreateStoryModal({ onClose, onCreated }) {
         {/* Center Interactive Canvas */}
         <div className="ig-csm-canvas">
           {mode === "image" ? (
-            mediaUrl || localVideo ? (
+            mediaUrl || localImage || localVideo ? (
               <>
                 {mediaKind === "video" ? (
                   <video
@@ -387,11 +515,14 @@ export default function CreateStoryModal({ onClose, onCreated }) {
                   />
                 ) : (
                   <img
-                    src={mediaUrl}
+                    src={mediaUrl || localImage}
                     alt="Story preview"
                     className="ig-csm-full-media"
                     onClick={() => setShowCaptionInput(true)}
                   />
+                )}
+                {uploading && (
+                  <div className="ig-csm-uploading-pill">Uploading…</div>
                 )}
 
                 {/* Direct On-Photo Caption Editor / Display */}
@@ -537,6 +668,12 @@ export default function CreateStoryModal({ onClose, onCreated }) {
             <FiChevronDown size={14} />
           </button>
 
+          {errorMsg && (
+            <div className="ig-csm-error-banner" role="alert">
+              {errorMsg}
+            </div>
+          )}
+
           <div className="ig-csm-footer-bar">
             {/* Mode Switcher Pill */}
             <div className="ig-csm-mode-switch" role="tablist" aria-label="Story type">
@@ -545,7 +682,13 @@ export default function CreateStoryModal({ onClose, onCreated }) {
                 role="tab"
                 aria-selected={mode === "image"}
                 className={`ig-csm-mode-btn ${mode === "image" ? "active" : ""}`}
-                onClick={() => setMode("image")}
+                onClick={() => {
+                  if (mode === "image" && !mediaUrl && !localImage && !localVideo && !uploading) {
+                    fileInputRef.current?.click();
+                  } else {
+                    setMode("image");
+                  }
+                }}
               >
                 <FiImage size={15} />
                 <span>Photo</span>
@@ -571,7 +714,9 @@ export default function CreateStoryModal({ onClose, onCreated }) {
             >
               <img src={myAvatar} alt="" className="ig-csm-share-avatar" />
               <span>
-                {preparing !== null && preparing < 1
+                {uploading
+                  ? "Uploading photo…"
+                  : preparing !== null && preparing < 1
                   ? `Preparing ${Math.round(preparing * 100)}%`
                   : preparing === 1 && submitting
                   ? "Uploading…"

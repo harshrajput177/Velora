@@ -6,17 +6,22 @@ const postWithFallback = async (path, optionsBuilder) => {
   let lastError = null;
 
   for (const base of urls) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 25000);
     try {
-      const res = await fetch(`${base}${path}`, optionsBuilder());
+      const opts = optionsBuilder();
+      const res = await fetch(`${base}${path}`, { ...opts, signal: controller.signal });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data?.success) {
         return data.data;
       }
       lastError = new Error(data?.message || `Upload failed (${res.status})`);
-      // If it's a 4xx validation error, don't retry fallback
-      if (res.status >= 400 && res.status < 500) break;
+      // If it's a 4xx validation error (other than 404/408), don't retry fallback
+      if (res.status >= 400 && res.status < 500 && res.status !== 404 && res.status !== 408) break;
     } catch (err) {
-      lastError = err;
+      lastError = err?.name === "AbortError" ? new Error("Upload timed out. Please try again.") : err;
+    } finally {
+      clearTimeout(timer);
     }
   }
 

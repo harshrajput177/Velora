@@ -164,10 +164,15 @@ const register = asyncHandler(async (req, res) => {
   // Create wallet for this user
   const wallet = await Wallet.create({ user: user._id, balance: 5000 });
 
-  // Create Companion card for every registered non-admin user so they appear on the platform
-  if (role !== "ADMIN") {
-    const newCompanion = await Companion.create(buildCompanionFromUser(user));
-    emitEvent("companion:updated", newCompanion.toObject());
+  // Create Companion card only when the user uploaded at least one photo
+  // (Companion schema requires at least one photo; listing is created automatically when they add a photo later)
+  if (role !== "ADMIN" && resolvedPhotos.length > 0) {
+    try {
+      const newCompanion = await Companion.create(buildCompanionFromUser(user));
+      emitEvent("companion:updated", newCompanion.toObject());
+    } catch (compErr) {
+      logger.warn(`Skipping companion card on register for ${email}: ${compErr.message}`);
+    }
   }
 
   const { accessToken, refreshToken } = await issueTokens(user, res);
@@ -325,7 +330,7 @@ const updateMe = asyncHandler(async (req, res) => {
 
   if (!user) throw ApiError.notFound("User not found.");
 
-  // Sync linked Companion document if present
+  // Sync linked Companion document if present (or create once user has a photo)
   const linkedCompanion = await Companion.findOne({ user: req.user._id });
   if (linkedCompanion) {
     const syncFields = [
@@ -341,6 +346,13 @@ const updateMe = asyncHandler(async (req, res) => {
     });
     await linkedCompanion.save();
     emitEvent("companion:updated", linkedCompanion.toObject());
+  } else if (user.role !== "ADMIN" && Array.isArray(user.photos) && user.photos.filter(Boolean).length > 0) {
+    try {
+      const newCompanion = await Companion.create(buildCompanionFromUser(user));
+      emitEvent("companion:updated", newCompanion.toObject());
+    } catch (compErr) {
+      logger.warn(`Could not create companion card in updateMe for ${user._id}: ${compErr.message}`);
+    }
   }
 
   const profile = buildProfileFromUser(user);

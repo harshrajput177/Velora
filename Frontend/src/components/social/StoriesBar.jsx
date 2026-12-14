@@ -221,7 +221,44 @@ export default function StoriesBar() {
       {showCreate && (
         <CreateStoryModal
           onClose={() => setShowCreate(false)}
-          onCreated={loadStories}
+          onCreated={(createdStory) => {
+            if (createdStory?._id) {
+              setGroups((prev) => {
+                const meIdx = prev.findIndex((g) => g.isMe);
+                if (meIdx >= 0) {
+                  const next = [...prev];
+                  const existing = next[meIdx];
+                  const already = existing.stories?.some((s) => s._id === createdStory._id);
+                  if (!already) {
+                    next[meIdx] = {
+                      ...existing,
+                      latestAt: createdStory.createdAt || new Date().toISOString(),
+                      stories: [...(existing.stories || []), createdStory]
+                    };
+                  }
+                  return next;
+                }
+                const displayName =
+                  `${user?.firstName || profile?.firstName || "You"} ${user?.lastName || profile?.lastName || ""}`.trim();
+                return [
+                  {
+                    userId: String(createdStory.userId || user?._id || "me"),
+                    companionId: createdStory.companionId || null,
+                    name: displayName,
+                    avatar: myAvatar,
+                    city: profile?.city || "",
+                    verified: Boolean(profile?.verified),
+                    isMe: true,
+                    hasUnseen: false,
+                    latestAt: createdStory.createdAt || new Date().toISOString(),
+                    stories: [createdStory]
+                  },
+                  ...prev
+                ];
+              });
+            }
+            loadStories();
+          }}
         />
       )}
 

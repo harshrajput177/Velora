@@ -129,6 +129,23 @@
   cursor: pointer;
 }
 
+.ig-csm-uploading-pill {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(15, 15, 22, 0.78);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
 /* Empty Photo Dropzone */
 .ig-csm-dropzone {
   width: 100%;
@@ -165,7 +182,7 @@
   transform: scale(1.08);
 }
 
-.ig-csm-dropzone h3 {
+.ig-csm-stage .ig-csm-dropzone h3 {
   margin: 0 0 6px;
   color: #ffffff;
   font-size: 18px;
@@ -173,9 +190,9 @@
   letter-spacing: -0.01em;
 }
 
-.ig-csm-dropzone p {
+.ig-csm-stage .ig-csm-dropzone p {
   margin: 0;
-  color: rgba(255, 255, 255, 0.65);
+  color: rgba(255, 255, 255, 0.72);
   font-size: 13.5px;
 }
 
@@ -412,6 +429,18 @@
   text-align: center;
   font-size: 0.78rem;
   color: rgba(255, 255, 255, 0.8);
+}
+
+.ig-csm-error-banner {
+  margin: 0;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: rgba(225, 29, 72, 0.92);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: center;
+  border: 1px solid rgba(255, 255, 255, 0.2);
 }
 
 /* who can see this story */
