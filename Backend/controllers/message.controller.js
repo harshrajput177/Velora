@@ -23,6 +23,31 @@ const liveFilter = () => ({
   $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date() } }]
 });
 
+/** Recomputes conversation.lastMessage from the latest surviving message and broadcasts deleted IDs. */
+const syncAfterDeletion = async (conversation, deletedIds = []) => {
+  if (!conversation || !deletedIds.length) return;
+  const convoId = conversation._id;
+  const latest = await Message.findOne({ conversation: convoId, ...liveFilter() })
+    .sort({ createdAt: -1 })
+    .select("text sender createdAt")
+    .lean();
+
+  conversation.lastMessage = latest
+    ? { text: latest.text, sender: latest.sender, createdAt: latest.createdAt }
+    : { text: "", sender: null, createdAt: conversation.updatedAt || new Date() };
+  await conversation.save();
+
+  const payload = {
+    conversationId: String(convoId),
+    messageIds: deletedIds.map(String),
+    lastMessage: conversation.lastMessage
+  };
+  emitEvent("chat:deleted", payload, `convo:${convoId}`);
+  for (const participantId of conversation.participants || []) {
+    emitEvent("chat:deleted", payload, `user:${String(participantId)}`);
+  }
+};
+
 /** Adds `saved` / `savedByMe` flags without leaking the raw id list shape. */
 const decorate = (msg, userId) => {
   const savedBy = (msg.savedBy || []).map(String);
@@ -183,18 +208,61 @@ const getMessages = asyncHandler(async (req, res) => {
   const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 40));
 
   const now = new Date();
+
+  // Remove any expired messages or already-viewed Quick Snaps from MongoDB
+  const staleSnapsOrExpired = await Message.find({
+    conversation: conversationId,
+    $or: [
+      { expiresAt: { $ne: null, $lte: now } },
+      { snapViewed: true }
+    ]
+  })
+    .select("_id")
+    .lean();
+
+  if (staleSnapsOrExpired.length > 0) {
+    const staleIds = staleSnapsOrExpired.map((m) => m._id);
+    await Message.deleteMany({ _id: { $in: staleIds } });
+    await syncAfterDeletion(conversation, staleIds);
+  }
+
+  // If mode is "immediate", any previously-seen unsaved messages from earlier visits are purged now
+  if (conversation.disappearMode === "immediate") {
+    const oldSeen = await Message.find({
+      conversation: conversationId,
+      isRead: true,
+      "savedBy.0": { $exists: false }
+    })
+      .select("_id")
+      .lean();
+    if (oldSeen.length > 0) {
+      const oldIds = oldSeen.map((m) => m._id);
+      await Message.deleteMany({ _id: { $in: oldIds } });
+      await syncAfterDeletion(conversation, oldIds);
+    }
+  }
+
   const unseenFromOthers = {
     conversation: conversationId,
     sender: { $ne: req.user._id },
     isRead: false
   };
 
-  // Opening the chat counts as "seen": the 24-hour clock starts now
-  // (saved messages are only marked as seen, never given an expiry).
+  // Opening the chat counts as "seen":
+  // - In "permanent" mode: marked seen and expiresAt cleared (never auto-deleted)
+  // - In "24h" mode: 24-hour TTL clock starts now
+  // - In "immediate" mode: marked seen now (deleted from DB as soon as user leaves/consumes)
+  const seenUpdate =
+    conversation.disappearMode === "permanent"
+      ? { isRead: true, seenAt: now, expiresAt: null }
+      : conversation.disappearMode === "immediate"
+      ? { isRead: true, seenAt: now }
+      : { isRead: true, seenAt: now, expiresAt: new Date(now.getTime() + Message.SEEN_TTL_MS) };
+
   const [newlySeen] = await Promise.all([
     Message.updateMany(
       { ...unseenFromOthers, "savedBy.0": { $exists: false } },
-      { isRead: true, seenAt: now, expiresAt: new Date(now.getTime() + Message.SEEN_TTL_MS) }
+      seenUpdate
     ),
     Message.updateMany(
       { ...unseenFromOthers, "savedBy.0": { $exists: true } },
@@ -206,7 +274,11 @@ const getMessages = asyncHandler(async (req, res) => {
     emitEvent("chat:seen", { conversationId, seenAt: now }, `convo:${conversationId}`);
   }
 
-  const messages = await Message.find({ conversation: conversationId, ...liveFilter() })
+  const messages = await Message.find({
+    conversation: conversationId,
+    snapViewed: { $ne: true },
+    ...liveFilter()
+  })
     .sort({ createdAt: -1 })
     .skip((pageNum - 1) * limitNum)
     .limit(limitNum)
@@ -215,7 +287,10 @@ const getMessages = asyncHandler(async (req, res) => {
 
   return ApiResponse.ok(
     res,
-    { messages: messages.reverse().map((m) => decorate(m, req.user._id)) },
+    {
+      messages: messages.reverse().map((m) => decorate(m, req.user._id)),
+      disappearMode: conversation.disappearMode || "24h"
+    },
     "Messages fetched.",
     { page: pageNum }
   );
@@ -257,7 +332,8 @@ const sendMessage = asyncHandler(async (req, res) => {
     mediaType: resolvedMediaUrl && mediaType === "text" ? "image" : mediaType,
     isEphemeral: Boolean(isEphemeral),
     ephemeralDuration: Number(ephemeralDuration) || 0,
-    attachments: resolvedAttachments
+    attachments: resolvedAttachments,
+    ...(conversation.disappearMode === "permanent" && !isEphemeral ? { expiresAt: null } : {})
   });
 
   // Update conversation's lastMessage snapshot
@@ -368,4 +444,149 @@ const getChatAccess = asyncHandler(async (req, res) => {
   return ApiResponse.ok(res, { canReply, partnerCanReply }, "Chat access.");
 });
 
-module.exports = { openConversation, getConversations, getMessages, sendMessage, toggleSaveMessage, getChatAccess };
+/** -------------------------------------------------------------------
+ * PATCH /api/v1/messages/conversations/:conversationId/disappear-mode
+ * Protected. Switch between "permanent", "24h", and "immediate".
+ * ------------------------------------------------------------------ */
+const updateDisappearMode = asyncHandler(async (req, res) => {
+  const { conversationId } = req.params;
+  const { mode } = req.body;
+  if (!["permanent", "24h", "immediate"].includes(mode)) {
+    throw ApiError.badRequest("Disappear mode must be 'permanent', '24h', or 'immediate'.");
+  }
+
+  const conversation = await Conversation.findById(conversationId);
+  if (!conversation) throw ApiError.notFound("Conversation not found.");
+
+  const isMember = conversation.participants.map(String).includes(String(req.user._id));
+  if (!isMember) throw ApiError.forbidden("You are not a participant of this conversation.");
+
+  conversation.disappearMode = mode;
+  await conversation.save();
+
+  const payload = { conversationId: String(conversation._id), disappearMode: mode };
+  emitEvent("chat:mode", payload, `convo:${conversationId}`);
+  for (const participantId of conversation.participants) {
+    emitEvent("chat:mode", payload, `user:${String(participantId)}`);
+  }
+
+  if (mode === "permanent") {
+    await Message.updateMany(
+      { conversation: conversationId, isEphemeral: { $ne: true }, ...liveFilter() },
+      { $set: { expiresAt: null } }
+    );
+  } else if (mode === "24h") {
+    const expiry = new Date(Date.now() + Message.SEEN_TTL_MS);
+    await Message.updateMany(
+      { conversation: conversationId, isRead: true, "savedBy.0": { $exists: false } },
+      { $set: { expiresAt: expiry } }
+    );
+  } else if (mode === "immediate") {
+    const seenUnsaved = await Message.find({
+      conversation: conversationId,
+      isRead: true,
+      "savedBy.0": { $exists: false }
+    })
+      .select("_id")
+      .lean();
+    if (seenUnsaved.length > 0) {
+      const ids = seenUnsaved.map((m) => m._id);
+      await Message.deleteMany({ _id: { $in: ids } });
+      await syncAfterDeletion(conversation, ids);
+    }
+  }
+
+  const label =
+    mode === "permanent"
+      ? "Permanent (kept forever)"
+      : mode === "immediate"
+      ? "Immediately after viewing"
+      : "24 hours after viewing";
+  return ApiResponse.ok(res, payload, `Chat retention set to ${label}.`);
+});
+
+/** -------------------------------------------------------------------
+ * POST /api/v1/messages/conversations/:conversationId/consume
+ * Protected. Immediately deletes seen, unsaved messages from DB when mode === "immediate".
+ * ------------------------------------------------------------------ */
+const consumeImmediateMessages = asyncHandler(async (req, res) => {
+  const { conversationId } = req.params;
+  const conversation = await Conversation.findById(conversationId);
+  if (!conversation) throw ApiError.notFound("Conversation not found.");
+
+  const isMember = conversation.participants.map(String).includes(String(req.user._id));
+  if (!isMember) throw ApiError.forbidden("You are not a participant of this conversation.");
+
+  if (conversation.disappearMode !== "immediate") {
+    return ApiResponse.ok(res, { deletedIds: [] }, "Not in immediate mode.");
+  }
+
+  const seenUnsaved = await Message.find({
+    conversation: conversationId,
+    isRead: true,
+    "savedBy.0": { $exists: false }
+  })
+    .select("_id")
+    .lean();
+
+  const deletedIds = seenUnsaved.map((m) => m._id);
+  if (deletedIds.length > 0) {
+    await Message.deleteMany({ _id: { $in: deletedIds } });
+    await syncAfterDeletion(conversation, deletedIds);
+  }
+
+  return ApiResponse.ok(res, { deletedIds: deletedIds.map(String) }, "Seen messages deleted.");
+});
+
+/** -------------------------------------------------------------------
+ * POST /api/v1/messages/conversations/:conversationId/messages/:messageId/view-snap
+ * Protected. One-time Quick Snap view: burns & deletes from DB once viewed by recipient.
+ * ------------------------------------------------------------------ */
+const viewQuickSnap = asyncHandler(async (req, res) => {
+  const { conversationId, messageId } = req.params;
+  const { consume = false } = req.body || {};
+
+  const conversation = await Conversation.findById(conversationId);
+  if (!conversation) throw ApiError.notFound("Conversation not found.");
+
+  const isMember = conversation.participants.map(String).includes(String(req.user._id));
+  if (!isMember) throw ApiError.forbidden("You are not a participant of this conversation.");
+
+  const message = await Message.findOne({ _id: messageId, conversation: conversationId });
+  if (!message) {
+    return ApiResponse.ok(res, { deleted: true, messageId }, "Quick Snap already disappeared.");
+  }
+
+  const isSender = String(message.sender) === String(req.user._id);
+
+  // If recipient is opening or finishing viewing, or consume=true from viewer -> delete forever
+  if (!isSender && consume) {
+    await Message.deleteOne({ _id: message._id });
+    await syncAfterDeletion(conversation, [message._id]);
+    return ApiResponse.ok(res, { deleted: true, messageId: String(message._id) }, "Quick Snap disappeared.");
+  }
+
+  if (!isSender) {
+    message.snapViewed = true;
+    message.isRead = true;
+    message.seenAt = new Date();
+    if (!message.snapViewedBy.some((id) => String(id) === String(req.user._id))) {
+      message.snapViewedBy.push(req.user._id);
+    }
+    await message.save();
+  }
+
+  return ApiResponse.ok(res, { deleted: false, messageId: String(message._id) }, "Quick Snap opened.");
+});
+
+module.exports = {
+  openConversation,
+  getConversations,
+  getMessages,
+  sendMessage,
+  toggleSaveMessage,
+  getChatAccess,
+  updateDisappearMode,
+  consumeImmediateMessages,
+  viewQuickSnap
+};

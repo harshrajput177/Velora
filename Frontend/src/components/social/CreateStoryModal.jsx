@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import {
   FiX,
   FiImage,
@@ -159,11 +160,16 @@ export default function CreateStoryModal({ onClose, onCreated }) {
   const myAvatar = profile?.photos?.[0] || user?.photos?.[0] || initialsAvatar(user?.firstName || profile?.firstName);
 
   useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKeyDown = (e) => {
       if (e.key === "Escape") onClose?.();
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [onClose]);
 
   useEffect(() => {
@@ -404,7 +410,7 @@ export default function CreateStoryModal({ onClose, onCreated }) {
     ((mode === "image" && (mediaUrl.trim() || pendingVideo || text.trim())) ||
       (mode === "text" && text.trim()));
 
-  return (
+  return createPortal(
     <div
       className="ig-csm-backdrop"
       onClick={(e) => {
@@ -751,6 +757,7 @@ export default function CreateStoryModal({ onClose, onCreated }) {
           />
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

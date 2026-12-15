@@ -134,9 +134,9 @@ const CuratedPackagesSection = ({ companion = null }) => {
                   <button
                     type="button"
                     onClick={() => handleBookPackage(pkg)}
-                    className="curated-book-btn"
+                    className="curated-book-btn d-inline-flex align-items-center gap-1"
                   >
-                    ✨ Book Date
+                    <FiStar size={14} /> Book Date
                   </button>
                 </div>
               </div>

@@ -15,7 +15,8 @@ import { firstPhoto } from "../../utils/media";
 import "./home.css";
 import {
   FiShield, FiMapPin, FiLock, FiArrowRight, FiCheckCircle,
-  FiSliders, FiRefreshCw, FiPhoneCall, FiHeart, FiStar, FiCheck
+  FiSliders, FiRefreshCw, FiPhoneCall, FiHeart, FiStar, FiCheck,
+  FiClock, FiNavigation
 } from "react-icons/fi";
 
 const occasions = [
@@ -72,57 +73,56 @@ const safety = [
   "Zero-tolerance policy: inappropriate conduct means instant removal"
 ];
 
-// Hero fanned card deck preview (aap apni brand images laga sakte ho)
-const signatureExperiences = [
+const meetupHubs = [
   {
-    id: "coffee",
-    emoji: "☕",
-    title: "Aesthetic Cafe Hopping",
-    subtitle: "Unrushed conversations over pour-over coffee & artisanal bakes.",
-    duration: "1.5 – 2.5 hrs",
-    vibe: "Relaxed & Warm",
-    venues: ["Blue Tokai, Saket", "Di Ghent, Gurgaon", "Khan Market"],
-    img: "https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&w=900&q=80"
+    id: "gurgaon",
+    label: "Gurgaon",
+    areaQuery: "Gurgaon",
+    headline: "DLF CyberHub & Galleria",
+    vibe: "Rooftop dining, artisan coffee & evening strolls",
+    arrival: "20 min avg arrival",
+    transit: "Rapid Metro Cyber City",
+    venues: ["CyberHub Social", "Di Ghent Cafe", "Ambience Mall"]
   },
   {
-    id: "dinner",
-    emoji: "🍷",
-    title: "Rooftop Fine Dining",
-    subtitle: "Impeccably dressed plus-one for candlelit dinners & skyline lounges.",
-    duration: "2 – 3 hrs",
-    vibe: "Classy & Articulate",
-    venues: ["Olive Bar, Mehrauli", "CyberHub Social", "Aerocity"],
-    img: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=900&q=80"
+    id: "south-delhi",
+    label: "South Delhi",
+    areaQuery: "Saket",
+    headline: "Saket, Khan Market & Mehrauli",
+    vibe: "Boutique cafes, sunlit courtyards & cinema",
+    arrival: "25 min avg arrival",
+    transit: "Malviya Nagar / Khan Market Metro",
+    venues: ["Select Citywalk", "Blue Tokai Saket", "Olive Bar Mehrauli"]
   },
   {
-    id: "movie",
-    emoji: "🎬",
-    title: "IMAX & Dessert Date",
-    subtitle: "Blockbuster screenings, popcorn laughs, and late gelato walks.",
-    duration: "3 hrs",
-    vibe: "Fun & Easygoing",
-    venues: ["PVR Director's Cut", "Select Citywalk", "Ambience Mall"],
-    img: "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=900&q=80"
+    id: "noida",
+    label: "Noida",
+    areaQuery: "Noida",
+    headline: "Sector 18 & DLF Mall of India",
+    vibe: "Mall outings, dessert dates & casual catch-ups",
+    arrival: "25 min avg arrival",
+    transit: "Sector 18 Metro",
+    venues: ["DLF Mall of India", "Gardens Galleria", "Theos Cafe"]
   },
   {
-    id: "shopping",
-    emoji: "🛍️",
-    title: "Personal Mall Stylist",
-    subtitle: "Honest outfit advice, festive shopping, and coffee breaks.",
-    duration: "2 – 4 hrs",
-    vibe: "Trendy & Honest",
-    venues: ["DLF Emporio", "DLF Mall of India", "Promenade Vasant Kunj"],
-    img: "https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=900&q=80"
+    id: "cp",
+    label: "Central Delhi",
+    areaQuery: "Delhi",
+    headline: "Connaught Place & Janpath",
+    vibe: "Classic heritage cafes, bookstores & walks",
+    arrival: "20 min avg arrival",
+    transit: "Rajiv Chowk Metro",
+    venues: ["United Coffee House", "Cha Bar CP", "Khan Market"]
   },
   {
-    id: "event",
-    emoji: "🥂",
-    title: "Wedding & Party Plus-One",
-    subtitle: "Charismatic, well-spoken company for receptions & social galas.",
-    duration: "3 – 5 hrs",
-    vibe: "Elegant & Social",
-    venues: ["Chhatarpur Farms", "Taj Palace", "The Leela Ambience"],
-    img: "https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=900&q=80"
+    id: "aerocity",
+    label: "Aerocity",
+    areaQuery: "Aerocity",
+    headline: "Worldmark & Fine Dining",
+    vibe: "Upscale lounges, business dinners & plus-ones",
+    arrival: "30 min avg arrival",
+    transit: "Delhi Aerocity Express",
+    venues: ["Worldmark Plaza", "Kampai", "JW Marriott Lounge"]
   }
 ];
 
@@ -140,10 +140,10 @@ const Home = () => {
   const [occasion, setOccasion] = useState("");
   const [onlyLive, setOnlyLive] = useState(false);
   const [sort, setSort] = useState("recommended");
-  const [activeExpId, setActiveExpId] = useState("coffee");
+  const [activeHubId, setActiveHubId] = useState("gurgaon");
   const [datePartner, setDatePartner] = useState(null);
   const [bookCompanion, setBookCompanion] = useState(null);
-  const activeExp = signatureExperiences.find((e) => e.id === activeExpId) || signatureExperiences[0];
+  const activeHub = meetupHubs.find((h) => h.id === activeHubId) || meetupHubs[0];
 
   const load = async () => {
     try {
@@ -368,8 +368,11 @@ const Home = () => {
       {/* VISUAL OCCASION CARDS */}
       <section className="vl-wrap vl-occ-sec">
         <div className="vl-sec-inline">
-          <h3>Browse by occasion</h3>
-          <Link to="/discover">View all <FiArrowRight size={14} /></Link>
+          <div>
+            <h3>Browse by occasion</h3>
+            <p className="vl-occ-sub">Pick a vibe to explore matching companions</p>
+          </div>
+          <Link to="/discover" className="vl-occ-all">View all <FiArrowRight size={14} /></Link>
         </div>
         <div className="vl-occ-grid" aria-label="Browse by occasion">
           {occasions.map((o) => (
@@ -380,6 +383,9 @@ const Home = () => {
               onClick={() => navigate(`/discover?activity=${o.id}`)}
             >
               <img src={o.img} alt={o.name} loading="lazy" />
+              <span className="vl-occ-arrow" aria-hidden="true">
+                <FiArrowRight size={13} />
+              </span>
               <div className="vl-occ-overlay">
                 <strong>{o.name}</strong>
                 <span>{o.sub}</span>
@@ -483,67 +489,89 @@ const Home = () => {
       {/* LATEST MOMENTS HORIZONTAL CAROUSEL */}
       <LatestMomentsCarousel maxPosts={10} />
 
-      {/* SIGNATURE MEETUP VIBES (Unique Interactive Concierge replacing Home Posts) */}
+      {/* VERIFIED NCR HUBS & GOOD VIBES BENTO */}
       <section className="vl-wrap vl-sec">
-        <div className="vl-exp-shell">
-          <div className="vl-exp-left">
-            <span className="vl-eyebrow">Curated Experiences</span>
-            <h2 className="vl-h2">Pick a mood, we&apos;ll match the vibe</h2>
-            <p className="vl-exp-lead">
-              Choose the kind of outing you&apos;re in the mood for — from relaxed cafe chats to high-profile plus-one events.
+        <div className="vl-hubs-shell">
+          <div className="vl-hub-panel">
+            <span className="vl-eyebrow">Delhi NCR Meetup Hubs</span>
+            <h2 className="vl-h2">Safe public spots, effortless vibes</h2>
+            <p className="vl-hub-lead">
+              Every meetup takes place in vibrant, well-lit public venues. Pick a neighborhood to preview trusted spots and companions nearby.
             </p>
 
-            <div className="vl-exp-tabs" role="tablist" aria-label="Curated meetup vibes">
-              {signatureExperiences.map((exp) => (
+            <div className="vl-hub-pills" role="tablist" aria-label="Popular NCR neighborhoods">
+              {meetupHubs.map((hub) => (
                 <button
-                  key={exp.id}
+                  key={hub.id}
                   type="button"
                   role="tab"
-                  aria-selected={activeExp.id === exp.id}
-                  className={`vl-exp-tab ${activeExp.id === exp.id ? "is-active" : ""}`}
-                  onClick={() => setActiveExpId(exp.id)}
+                  aria-selected={activeHub.id === hub.id}
+                  className={`vl-hub-pill ${activeHub.id === hub.id ? "is-active" : ""}`}
+                  onClick={() => setActiveHubId(hub.id)}
                 >
-                  <span className="vl-exp-em">{exp.emoji}</span>
-                  <span className="vl-exp-tab-txt">
-                    <strong>{exp.title}</strong>
-                    <small>{exp.duration} • {exp.vibe}</small>
-                  </span>
-                  <FiArrowRight size={15} className="vl-exp-arr" />
+                  {hub.label}
                 </button>
               ))}
             </div>
-          </div>
 
-          <div className="vl-exp-spotlight">
-            <img src={activeExp.img} alt={activeExp.title} className="vl-exp-img" />
-            <span className="vl-exp-shade" />
+            <div className="vl-hub-card">
+              <div className="vl-hub-card-top">
+                <div>
+                  <h3>{activeHub.headline}</h3>
+                  <p>{activeHub.vibe}</p>
+                </div>
+                <span className="vl-hub-live">
+                  <span className="vl-dot" /> Active Hub
+                </span>
+              </div>
 
-            <div className="vl-exp-top-badges">
-              <span className="vl-exp-badge-live">
-                <span className="vl-dot" /> Popular Tonight
-              </span>
-              <span className="vl-exp-badge-dur">{activeExp.duration}</span>
-            </div>
-
-            <div className="vl-exp-content">
-              <h3>{activeExp.emoji} {activeExp.title}</h3>
-              <p className="vl-exp-sub">{activeExp.subtitle}</p>
-
-              <div className="vl-exp-venues">
-                {activeExp.venues.map((v) => (
-                  <span key={v} className="vl-exp-venue">
-                    <FiMapPin size={11} /> {v}
+              <div className="vl-hub-venues">
+                {activeHub.venues.map((v) => (
+                  <span key={v} className="vl-hub-venue">
+                    <FiMapPin size={12} /> {v}
                   </span>
                 ))}
               </div>
 
+              <div className="vl-hub-meta">
+                <span><FiClock size={13} /> {activeHub.arrival}</span>
+                <span><FiNavigation size={13} /> {activeHub.transit}</span>
+              </div>
+
               <button
                 type="button"
-                className="vl-btn vl-exp-cta"
-                onClick={() => navigate(`/discover?activity=${activeExp.id}`)}
+                className="vl-btn vl-hub-cta"
+                onClick={() => navigate(`/discover?area=${encodeURIComponent(activeHub.areaQuery)}`)}
               >
-                Explore {activeExp.title} <FiArrowRight size={15} />
+                Find companions in {activeHub.label} <FiArrowRight size={15} />
               </button>
+            </div>
+          </div>
+
+          <div className="vl-hub-bento">
+            <div className="vl-bento-card is-featured">
+              <div className="vl-bento-ic"><FiShield size={20} /></div>
+              <span className="vl-bento-tag">SafeTrack™ Active</span>
+              <h3>100% Public Venues &amp; Live Check-Ins</h3>
+              <p>
+                Automated 30-minute safety check-ins and an instant SOS share link so every outing stays relaxed, respectful, and worry-free.
+              </p>
+            </div>
+
+            <div className="vl-bento-card">
+              <div className="vl-bento-ic"><FiCheckCircle size={19} /></div>
+              <h3>Direct &amp; Transparent</h3>
+              <p>
+                Clear hourly rates shown upfront with zero hidden platform markups. Pay directly at your meetup.
+              </p>
+            </div>
+
+            <div className="vl-bento-card">
+              <div className="vl-bento-ic"><FiStar size={19} /></div>
+              <h3>4.98★ Verified Community</h3>
+              <p>
+                Every member is 18+ government ID verified and reviewed by real clients across Delhi NCR.
+              </p>
             </div>
           </div>
         </div>

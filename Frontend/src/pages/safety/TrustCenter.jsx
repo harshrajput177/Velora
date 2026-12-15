@@ -12,7 +12,8 @@ import {
   FiCalendar,
   FiTrendingUp,
   FiLock,
-  FiPhone
+  FiPhone,
+  FiMapPin
 } from "react-icons/fi";
 import "./TrustCenter.css";
 
@@ -281,7 +282,7 @@ const TrustCenter = () => {
             </div>
 
             <div className="policy-box">
-              <h4>🛡️ Dispute Resolution</h4>
+              <h4 className="d-flex align-items-center gap-2"><FiShield size={16} /> Dispute Resolution</h4>
               <p>
                 If there's a booking dispute, contact our support team within 24 hours. We review evidence from both parties and make a fair ruling within 48 hours.
               </p>
@@ -298,7 +299,7 @@ const TrustCenter = () => {
             <h3>Safety & Consent Guidelines</h3>
 
             <div className="safety-box">
-              <h4>✓ What Velora Guarantees</h4>
+              <h4 className="d-flex align-items-center gap-2"><FiCheckCircle size={16} /> What Velora Guarantees</h4>
               <ul className="safety-list">
                 <li><FiCheckCircle size={16} /> 100% public venue meetings only</li>
                 <li><FiCheckCircle size={16} /> Strictly platonic, consensual companionship</li>
@@ -309,7 +310,7 @@ const TrustCenter = () => {
             </div>
 
             <div className="safety-box">
-              <h4>⚠️ Zero Tolerance Violations</h4>
+              <h4 className="d-flex align-items-center gap-2"><FiAlertCircle size={16} /> Zero Tolerance Violations</h4>
               <ul className="safety-list danger">
                 <li><FiAlertCircle size={16} /> Solicitation of illegal services → Instant blacklist</li>
                 <li><FiAlertCircle size={16} /> Inappropriate physical contact → Account suspension</li>
@@ -319,7 +320,7 @@ const TrustCenter = () => {
             </div>
 
             <div className="safety-box">
-              <h4>📍 SafeTrack™ Features</h4>
+              <h4 className="d-flex align-items-center gap-2"><FiMapPin size={16} /> SafeTrack™ Features</h4>
               <p>
                 During every booking, both parties receive automated check-in prompts every 30 minutes. Location is shared with your trusted emergency contact, and you can trigger an SOS alert at any time.
               </p>

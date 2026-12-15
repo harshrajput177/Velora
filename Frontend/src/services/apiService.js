@@ -164,6 +164,29 @@ export const fetchMessagesApi = async (conversationId, params = {}) => {
   return res?.data?.messages || [];
 };
 
+export const fetchConversationThreadApi = async (conversationId, params = {}) => {
+  const res = await api.get(`/messages/conversations/${conversationId}/messages`, { params });
+  return {
+    messages: res?.data?.messages || [],
+    disappearMode: res?.data?.disappearMode || "24h"
+  };
+};
+
+export const updateDisappearModeApi = async (conversationId, mode) => {
+  const res = await api.patch(`/messages/conversations/${conversationId}/disappear-mode`, { mode });
+  return res?.data;
+};
+
+export const consumeImmediateApi = async (conversationId) => {
+  const res = await api.post(`/messages/conversations/${conversationId}/consume`);
+  return res?.data;
+};
+
+export const viewQuickSnapApi = async (conversationId, messageId, consume = false) => {
+  const res = await api.post(`/messages/conversations/${conversationId}/messages/${messageId}/view-snap`, { consume });
+  return res?.data;
+};
+
 export const toggleSaveMessageApi = async (conversationId, messageId) => {
   const res = await api.patch(`/messages/conversations/${conversationId}/messages/${messageId}/save`);
   return res?.data?.message;

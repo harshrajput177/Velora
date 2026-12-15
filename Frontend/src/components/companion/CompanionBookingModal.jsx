@@ -11,7 +11,13 @@ import {
   FiMessageCircle,
   FiList,
   FiStar,
-  FiZap
+  FiZap,
+  FiCoffee,
+  FiShoppingBag,
+  FiFilm,
+  FiUsers,
+  FiNavigation,
+  FiAward
 } from "react-icons/fi";
 import confetti from "canvas-confetti";
 import {
@@ -26,12 +32,12 @@ import "./CompanionBookingModal.css";
 import { PLACEHOLDER_AVATAR } from "../../utils/avatar";
 
 const OCCASIONS = [
-  { id: "coffee", name: "Coffee & conversation", fullName: "Artisan Coffee & Conversation", defaultDuration: 2, icon: "☕" },
-  { id: "dinner", name: "Fine dining", fullName: "Romantic Fine Dining", defaultDuration: 2, icon: "🍷" },
-  { id: "shopping", name: "Shopping & styling", fullName: "Shopping & Fashion Styling", defaultDuration: 3, icon: "🛍️" },
-  { id: "movie", name: "Movie night", fullName: "Movie Night & Popcorn", defaultDuration: 3, icon: "🎬" },
-  { id: "event", name: "Wedding / event plus-one", fullName: "Wedding & Corporate Plus-One", defaultDuration: 4, icon: "🎟️" },
-  { id: "travel", name: "City tour & day trip", fullName: "City Tour & Day Trip", defaultDuration: 6, icon: "✈️" }
+  { id: "coffee", name: "Coffee & conversation", fullName: "Artisan Coffee & Conversation", defaultDuration: 2, icon: <FiCoffee size={17} /> },
+  { id: "dinner", name: "Fine dining", fullName: "Romantic Fine Dining", defaultDuration: 2, icon: <FiAward size={17} /> },
+  { id: "shopping", name: "Shopping & styling", fullName: "Shopping & Fashion Styling", defaultDuration: 3, icon: <FiShoppingBag size={17} /> },
+  { id: "movie", name: "Movie night", fullName: "Movie Night & Popcorn", defaultDuration: 3, icon: <FiFilm size={17} /> },
+  { id: "event", name: "Wedding / event plus-one", fullName: "Wedding & Corporate Plus-One", defaultDuration: 4, icon: <FiUsers size={17} /> },
+  { id: "travel", name: "City tour & day trip", fullName: "City Tour & Day Trip", defaultDuration: 6, icon: <FiNavigation size={17} /> }
 ];
 
 const VENUE_PRESETS = [
@@ -199,7 +205,7 @@ const CompanionBookingModal = ({ show, onHide, companion, onSuccess }) => {
               <div className="bm-success-icon">
                 <FiCheck size={34} />
               </div>
-              <h3>Meetup Confirmed! 🎉</h3>
+              <h3>Meetup Confirmed!</h3>
               <p>
                 Your meetup with <strong>{companion.firstName}</strong> is scheduled. Velora has connected you directly. Please pay <strong>{formatINR(bookingSuccess.totalAmount)}</strong> directly to {companion.firstName} in hand (Cash or UPI) when you meet at the venue.
               </p>

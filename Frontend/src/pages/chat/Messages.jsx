@@ -16,15 +16,20 @@ import {
   FiMessageCircle,
   FiBookmark,
   FiLock,
-  FiInfo
+  FiInfo,
+  FiCheck,
+  FiMoreVertical
 } from "react-icons/fi";
 import {
   fetchConversationsApi,
   openConversationApi,
-  fetchMessagesApi,
+  fetchConversationThreadApi,
   sendMessageApi,
   toggleSaveMessageApi,
-  fetchChatAccessApi
+  fetchChatAccessApi,
+  updateDisappearModeApi,
+  consumeImmediateApi,
+  viewQuickSnapApi
 } from "../../services/apiService";
 import SubscriptionModal from "../../components/subscription/SubscriptionModal";
 import { toast } from "../../utils/toast";
@@ -104,10 +109,18 @@ const Messages = () => {
   const [momentCountdown, setMomentCountdown] = useState(10);
   const [query, setQuery] = useState("");
   const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [disappearMode, setDisappearMode] = useState("24h");
+  const [switchingMode, setSwitchingMode] = useState(false);
+  const [showModeMenu, setShowModeMenu] = useState(false);
   const [access, setAccess] = useState(null); // { canReply, partnerCanReply }
   const [showSubModal, setShowSubModal] = useState(false);
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
+  const modeMenuRef = useRef(null);
+  const disappearModeRef = useRef("24h");
+  disappearModeRef.current = disappearMode;
+  const activeConvoIdRef = useRef("");
+  activeConvoIdRef.current = String(activeConvo?._id || activeConvo?.id || "");
 
   const myId = user?.id || user?._id || "";
   const pressTimer = useRef(null);
@@ -199,8 +212,11 @@ const Messages = () => {
     const convoId = activeConvo?._id || activeConvo?.id;
     if (!convoId) return;
 
-    fetchMessagesApi(convoId)
-      .then((msgs) => setMessages((msgs || []).filter((m) => !isExpired(m))))
+    fetchConversationThreadApi(convoId)
+      .then(({ messages: msgs, disappearMode: mode }) => {
+        setMessages((msgs || []).filter((m) => !isExpired(m)));
+        setDisappearMode(mode || "24h");
+      })
       .catch(() => setMessages([]));
 
     // reading is free; replying needs Pro
@@ -212,13 +228,17 @@ const Messages = () => {
 
     if (socket) {
       socket.emit("conversation:join", convoId);
-      return () => {
-        cancelled = true;
-        socket.emit("conversation:leave", convoId);
-      };
     }
+
     return () => {
       cancelled = true;
+      if (socket) {
+        socket.emit("conversation:leave", convoId);
+      }
+      // In immediate mode, purge seen unsaved messages from DB when leaving this chat
+      if (disappearModeRef.current === "immediate") {
+        consumeImmediateApi(convoId).catch(() => {});
+      }
     };
   }, [activeConvo?._id, activeConvo?.id, socket]);
 
@@ -264,15 +284,53 @@ const Messages = () => {
       );
     };
 
+    const handleDeleted = ({ conversationId, messageIds = [], lastMessage }) => {
+      const deletedSet = new Set((messageIds || []).map(String));
+      const activeId = String(activeConvo?._id || activeConvo?.id || "");
+      if (String(conversationId) === activeId && deletedSet.size > 0) {
+        setMessages((prev) => prev.filter((m) => !deletedSet.has(String(m._id || m.id))));
+      }
+      if (lastMessage) {
+        setConversations((prev) =>
+          prev.map((c) =>
+            String(c._id || c.id) === String(conversationId)
+              ? { ...c, lastMessage }
+              : c
+          )
+        );
+      }
+    };
+
+    const handleSeen = ({ conversationId, seenAt }) => {
+      const activeId = String(activeConvo?._id || activeConvo?.id || "");
+      if (String(conversationId) !== activeId) return;
+      setMessages((prev) =>
+        prev.map((m) => (m.isRead ? m : { ...m, isRead: true, seenAt: seenAt || new Date().toISOString() }))
+      );
+    };
+
+    const handleMode = ({ conversationId, disappearMode: nextMode }) => {
+      const activeId = String(activeConvo?._id || activeConvo?.id || "");
+      if (String(conversationId) === activeId && nextMode) {
+        setDisappearMode(nextMode);
+      }
+    };
+
     socket.on("chat:receive", handleMsg);
     socket.on("chat:message", handleMsg);
     socket.on("chat:updated", handleUpdated);
+    socket.on("chat:deleted", handleDeleted);
+    socket.on("chat:seen", handleSeen);
+    socket.on("chat:mode", handleMode);
     return () => {
       socket.off("chat:receive", handleMsg);
       socket.off("chat:message", handleMsg);
       socket.off("chat:updated", handleUpdated);
+      socket.off("chat:deleted", handleDeleted);
+      socket.off("chat:seen", handleSeen);
+      socket.off("chat:mode", handleMode);
     };
-  }, [socket, activeConvo?._id, activeConvo?.id]);
+  }, [socket, activeConvo?._id, activeConvo?.id, myId]);
 
   useEffect(() => {
     const sweep = setInterval(() => {
@@ -285,15 +343,30 @@ const Messages = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, activeConvo?.id]);
 
+  const closeMoment = () => {
+    const currentSnap = viewingMoment;
+    setViewingMoment(null);
+    setMomentCountdown(10);
+    if (currentSnap) {
+      const convoId = activeConvoIdRef.current;
+      const msgId = currentSnap._id || currentSnap.id;
+      const senderId = String(currentSnap.sender?._id || currentSnap.sender || currentSnap.senderId || "");
+      if (convoId && msgId && senderId !== String(myId)) {
+        setMessages((prev) => prev.filter((m) => String(m._id || m.id) !== String(msgId)));
+        viewQuickSnapApi(convoId, msgId, true).catch(() => {});
+      }
+    }
+  };
+
   useEffect(() => {
     let timer;
     if (viewingMoment && momentCountdown > 0) {
       timer = setInterval(() => setMomentCountdown((prev) => prev - 1), 1000);
-    } else if (momentCountdown === 0) {
-      setViewingMoment(null);
-      setMomentCountdown(10);
+    } else if (viewingMoment && momentCountdown === 0) {
+      closeMoment();
     }
     return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewingMoment, momentCountdown]);
 
   // Close the moment viewer with Escape
@@ -304,11 +377,57 @@ const Messages = () => {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewingMoment]);
 
-  const closeMoment = () => {
-    setViewingMoment(null);
-    setMomentCountdown(10);
+  useEffect(() => {
+    if (!showModeMenu) return undefined;
+    const onDown = (e) => {
+      if (modeMenuRef.current && !modeMenuRef.current.contains(e.target)) {
+        setShowModeMenu(false);
+      }
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") setShowModeMenu(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("touchstart", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("touchstart", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [showModeMenu]);
+
+  const handleToggleDisappearMode = async (nextMode) => {
+    const convoId = activeConvo?._id || activeConvo?.id;
+    setShowModeMenu(false);
+    if (!convoId || switchingMode || nextMode === disappearMode) return;
+    setSwitchingMode(true);
+    try {
+      await updateDisappearModeApi(convoId, nextMode);
+      setDisappearMode(nextMode);
+      toast.success(
+        nextMode === "permanent"
+          ? "Permanent: chats will stay forever"
+          : nextMode === "immediate"
+          ? "Immediately: seen chats delete right away"
+          : "24 Hours: seen chats stay for 24h"
+      );
+    } catch (err) {
+      toast.error(err?.message || "Could not update chat mode.");
+    } finally {
+      setSwitchingMode(false);
+    }
+  };
+
+  const handleMobileBack = () => {
+    const convoId = activeConvo?._id || activeConvo?.id;
+    if (convoId && disappearMode === "immediate") {
+      consumeImmediateApi(convoId).catch(() => {});
+    }
+    setMobileChatOpen(false);
   };
 
   const dispatchMessage = async (msgData) => {
@@ -512,7 +631,7 @@ const Messages = () => {
                 <button
                   type="button"
                   className="ms-back"
-                  onClick={() => setMobileChatOpen(false)}
+                  onClick={handleMobileBack}
                   aria-label="Back to messages"
                 >
                   <FiArrowLeft size={20} />
@@ -534,14 +653,85 @@ const Messages = () => {
                 <span className="ms-safe-pill" title="Your chats are protected by SafeTrack">
                   <FiShield size={13} /> SafeTrack
                 </span>
+                <div className="ms-more-wrap" ref={modeMenuRef}>
+                  <button
+                    type="button"
+                    className={`ms-more-btn ${showModeMenu ? "is-open" : ""}`}
+                    onClick={() => setShowModeMenu((v) => !v)}
+                    aria-label="Chat settings"
+                    aria-expanded={showModeMenu}
+                    aria-haspopup="menu"
+                    title="Delete Chats settings"
+                  >
+                    <FiMoreVertical size={19} />
+                  </button>
+
+                  {showModeMenu && (
+                    <div className="ms-more-menu" role="menu" aria-label="Delete Chats">
+                      <div className="ms-more-header">
+                        <span>Delete Chats</span>
+                        <small>Choose when seen messages disappear</small>
+                      </div>
+                      {[
+                        {
+                          id: "permanent",
+                          label: "Permanent",
+                          desc: "Keep messages in chat forever",
+                          icon: <FiBookmark size={15} />
+                        },
+                        {
+                          id: "24h",
+                          label: "24 Hours",
+                          desc: "Delete 24 hours after viewing",
+                          icon: <FiClock size={15} />
+                        },
+                        {
+                          id: "immediate",
+                          label: "Immediately",
+                          desc: "Delete right after viewing",
+                          icon: <FiZap size={15} />
+                        }
+                      ].map((opt) => {
+                        const active = disappearMode === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={active}
+                            disabled={switchingMode}
+                            className={`ms-more-item ${active ? "is-active" : ""}`}
+                            onClick={() => handleToggleDisappearMode(opt.id)}
+                          >
+                            <span className={`ms-more-ic is-${opt.id}`}>{opt.icon}</span>
+                            <span className="ms-more-txt">
+                              <strong>{opt.label}</strong>
+                              <small>{opt.desc}</small>
+                            </span>
+                            {active && <FiCheck size={16} className="ms-more-check" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </header>
 
               <div className="ms-thread">
-                <div className="ms-ephemeral-note" role="note">
-                  <FiClock size={13} />
+                <div className={`ms-ephemeral-note is-${disappearMode}`} role="note">
+                  {disappearMode === "permanent" ? (
+                    <FiBookmark size={13} />
+                  ) : disappearMode === "immediate" ? (
+                    <FiZap size={13} />
+                  ) : (
+                    <FiClock size={13} />
+                  )}
                   <span>
-                    Chats disappear 24 hours after they&apos;re seen. Press and hold a message
-                    <span className="ms-note-desktop"> (or right-click it)</span> to save it.
+                    {disappearMode === "permanent"
+                      ? "Permanent chat: messages stay saved here unless deleted."
+                      : disappearMode === "immediate"
+                      ? "Immediately mode: seen chats delete from chat & DB as soon as you leave. Hold a message to save it."
+                      : "24 Hours mode: chats disappear 24 hours after they're seen. Hold a message to save it."}
                   </span>
                 </div>
 
@@ -585,7 +775,11 @@ const Messages = () => {
                           </button>
                         )}
                         <div
-                          className={`ms-bubble ${isMe ? "is-sent" : "is-received"} ${m.saved ? "is-saved" : ""}`}
+                          className={`ms-bubble ${isMe ? "is-sent" : "is-received"} ${
+                            isMoment ? "is-moment-bubble" : ""
+                          } ${!isMoment && m.mediaUrl ? "is-media-bubble" : ""} ${
+                            m.saved ? "is-saved" : ""
+                          }`}
                           {...(isMoment ? {} : pressHandlers(m))}
                         >
                           {isMoment ? (
@@ -595,20 +789,27 @@ const Messages = () => {
                               onClick={() => {
                                 setViewingMoment(m);
                                 setMomentCountdown(10);
+                                const convoId = activeConvo?._id || activeConvo?.id;
+                                const msgId = m._id || m.id;
+                                if (convoId && msgId && !isMe) {
+                                  viewQuickSnapApi(convoId, msgId, false).catch(() => {});
+                                }
                               }}
                             >
-                              <span className="ms-moment-icon">
-                                <FiZap size={18} />
+                              <span className="ms-view-once-badge" aria-hidden="true">
+                                1
                               </span>
-                              <span>
-                                <strong>Quick Snap</strong>
-                                <small>Tap to view · disappears in 10s</small>
+                              <span className="ms-moment-copy">
+                                <strong>{m.mediaUrl ? "Photo" : "Quick Snap"}</strong>
+                                <small>{isMe ? "View once" : "Tap to open"}</small>
                               </span>
                             </button>
                           ) : m.mediaUrl ? (
                             <>
                               <img src={m.mediaUrl} alt="Shared media" className="ms-media" />
-                              {m.text && <p className="ms-text">{m.text}</p>}
+                              {m.text && m.text !== "📷 Shared a photo" && (
+                                <p className="ms-text ms-media-caption">{m.text}</p>
+                              )}
                             </>
                           ) : (
                             <p className="ms-text">{m.text}</p>
@@ -620,6 +821,12 @@ const Messages = () => {
                               </span>
                             )}
                             {formatTime(m.createdAt)}
+                            {isMe && (
+                              <span className={`ms-ticks ${m.isRead ? "is-seen" : ""}`} title={m.isRead ? "Seen" : "Sent"}>
+                                <FiCheck size={11} />
+                                {m.isRead && <FiCheck size={11} className="ms-tick-2" />}
+                              </span>
+                            )}
                           </span>
                         </div>
                       </div>
@@ -747,14 +954,18 @@ const Messages = () => {
             <div className="ms-viewer-progress">
               <span style={{ width: `${(momentCountdown / 10) * 100}%` }} />
             </div>
-            <img
-              src={
-                viewingMoment.mediaUrl ||
-                PLACEHOLDER_AVATAR
-              }
-              alt="Moment"
-              className="ms-viewer-img"
-            />
+            {viewingMoment.mediaUrl ? (
+              <img
+                src={viewingMoment.mediaUrl}
+                alt="Quick Snap"
+                className="ms-viewer-img"
+              />
+            ) : (
+              <div className="ms-viewer-text-card">
+                <FiZap size={24} />
+                <p>{viewingMoment.text}</p>
+              </div>
+            )}
             <p className="ms-viewer-note">
               <FiAlertCircle size={14} /> Screen capture events are reported for user safety.
             </p>

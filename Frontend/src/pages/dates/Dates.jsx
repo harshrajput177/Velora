@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { FiCalendar, FiMapPin, FiClock, FiCheck, FiX, FiRefreshCw } from "react-icons/fi";
+import { FiCalendar, FiMapPin, FiClock, FiCheck, FiX, FiRefreshCw, FiShield, FiMessageCircle } from "react-icons/fi";
 import { fetchMyDatesApi, respondDateRequestApi } from "../../services/apiService";
 import { useSocket } from "../../context/SocketContext";
 import "./Dates.css";
@@ -112,11 +112,11 @@ const Dates = () => {
                   )}
                   {d.status === "ACCEPTED" && (
                     <div className="d-flex gap-2 mt-3 pt-2 border-top">
-                      <Link to="/safety" className="btn btn-sm btn-danger rounded-pill flex-grow-1 text-white">
-                        🛡️ SafeTrack Date Mode
+                      <Link to="/safety" className="btn btn-sm btn-danger rounded-pill flex-grow-1 text-white d-inline-flex align-items-center justify-content-center gap-1">
+                        <FiShield size={14} /> SafeTrack Date Mode
                       </Link>
-                      <Link to="/messages" className="btn btn-sm btn-outline-dark rounded-pill flex-grow-1">
-                        💬 Open Chat
+                      <Link to="/messages" className="btn btn-sm btn-outline-dark rounded-pill flex-grow-1 d-inline-flex align-items-center justify-content-center gap-1">
+                        <FiMessageCircle size={14} /> Open Chat
                       </Link>
                     </div>
                   )}

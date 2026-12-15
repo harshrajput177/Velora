@@ -1510,55 +1510,141 @@
 }
 
 /* ---------- Occasions ---------- */
-.vl-occ-sec { margin-top: 8px; }
+.vl-occ-sec { margin-top: 10px; }
 
-.vl-sec-inline { margin-bottom: 18px; }
-
-.vl-sec-inline h3 {
-  font-size: 1.6rem;
-  font-weight: 700;
+.vl-sec-inline {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
 }
 
-.vl-sec-inline a {
+.vl-sec-inline h3 {
+  margin: 0;
+  font-size: 1.55rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   color: var(--v-ink);
+}
+
+.vl-occ-sub {
+  margin: 3px 0 0;
+  font-size: 0.86rem;
+  color: var(--v-muted, #6f6277);
+}
+
+.vl-sec-inline a,
+.vl-occ-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--v-line, #e6dce9);
+  background: #ffffff;
+  color: var(--v-ink);
+  font-size: 0.82rem;
   font-weight: 700;
-  border-bottom: 1.5px solid var(--v-ink);
-  padding-bottom: 1px;
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.18s ease;
+}
+
+.vl-sec-inline a:hover,
+.vl-occ-all:hover {
+  border-color: var(--v-rose, #e5245e);
+  color: var(--v-rose, #e5245e);
+  background: #fff5f8;
 }
 
 .vl-occ-grid {
+  display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 14px;
 }
 
 .vl-occ-card {
+  position: relative;
   height: auto;
   aspect-ratio: 4 / 5;
-  border-radius: var(--v-r-lg);
-  box-shadow: none;
+  border: 1px solid rgba(31, 16, 40, 0.08);
+  border-radius: 18px;
+  overflow: hidden;
+  padding: 0;
+  text-align: left;
+  box-shadow: 0 6px 18px rgba(24, 14, 30, 0.08);
   background: var(--v-tint);
-  transition: transform 0.35s var(--v-ease);
+  cursor: pointer;
+  transition: transform 0.28s var(--v-ease), box-shadow 0.28s var(--v-ease), border-color 0.28s ease;
 }
 
 .vl-occ-card:hover {
   transform: translateY(-4px);
-  box-shadow: var(--v-sh-2);
+  box-shadow: 0 14px 28px rgba(24, 14, 30, 0.14);
+  border-color: rgba(229, 36, 94, 0.45);
 }
 
 .vl-occ-card img {
-  transition: transform 0.7s var(--v-ease);
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.6s var(--v-ease);
+}
+
+.vl-occ-card:hover img {
+  transform: scale(1.06);
+}
+
+.vl-occ-arrow {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.vl-occ-card:hover .vl-occ-arrow {
+  background: var(--v-rose, #e5245e);
+  border-color: var(--v-rose, #e5245e);
+  transform: translateX(2px);
 }
 
 .vl-occ-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
   padding: 14px;
-  background: linear-gradient(180deg, transparent 35%, rgba(31, 16, 40, 0.88) 100%);
+  background: linear-gradient(180deg, rgba(16, 10, 22, 0.06) 20%, rgba(16, 10, 22, 0.55) 60%, rgba(16, 10, 22, 0.92) 100%);
 }
 
 .vl-occ-overlay strong {
   font-family: var(--v-font-display);
-  font-size: 1.05rem;
+  font-size: 0.98rem;
   font-weight: 700;
+  color: #ffffff;
+  line-height: 1.22;
   letter-spacing: -0.01em;
+}
+
+.vl-occ-overlay span {
+  font-size: 0.74rem;
+  color: rgba(255, 255, 255, 0.82);
+  margin-top: 3px;
+  line-height: 1.3;
 }
 
 /* ---------- Sticky filter bar ---------- */
@@ -1846,22 +1932,35 @@
     margin-top: 20px;
   }
 
-  /* occasions become a swipeable shelf */
+  /* occasions: clean 2-column responsive grid on mobile (no clipped 3rd card) */
   .vl-occ-grid {
-    display: flex;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
-    margin: 0 -18px;
-    padding: 0 18px 4px;
-    scrollbar-width: none;
+    margin: 0;
+    padding: 0;
   }
-  .vl-occ-grid::-webkit-scrollbar { display: none; }
   .vl-occ-card {
-    flex: 0 0 38%;
-    scroll-snap-align: start;
+    aspect-ratio: 16 / 11;
+    border-radius: 14px;
   }
-  .vl-sec-inline h3 { font-size: 1.3rem; }
+  .vl-occ-overlay {
+    padding: 10px 12px;
+  }
+  .vl-occ-overlay strong {
+    font-size: 0.9rem;
+  }
+  .vl-occ-overlay span {
+    font-size: 0.7rem;
+  }
+  .vl-occ-arrow {
+    top: 8px;
+    right: 8px;
+    width: 24px;
+    height: 24px;
+  }
+  .vl-sec-inline h3 { font-size: 1.25rem; }
+  .vl-occ-sub { font-size: 0.78rem; }
 
   /* two-up compact companion grid */
   .vl-grid {
@@ -1975,4 +2074,250 @@
 @media (max-width: 640px) {
   .vl-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .vl-skel { height: 380px; }
+}
+
+/* ---------- Verified NCR Meetup Hubs & Safe Vibes Bento ---------- */
+.vl-hubs-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
+  gap: 24px;
+  align-items: stretch;
+}
+
+.vl-hub-panel {
+  background: var(--v-surface, #ffffff);
+  border: 1px solid var(--v-line, #ece3ef);
+  border-radius: var(--v-r-xl, 26px);
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.vl-hub-lead {
+  margin: 0;
+  color: var(--v-muted, #6f6277);
+  font-size: 0.96rem;
+  line-height: 1.55;
+  max-width: 52ch;
+}
+
+.vl-hub-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vl-hub-pill {
+  padding: 8px 15px;
+  border-radius: 999px;
+  border: 1px solid var(--v-line, #e6dce9);
+  background: #faf7fb;
+  color: var(--v-ink, #1f1028);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.vl-hub-pill:hover {
+  border-color: rgba(229, 36, 94, 0.45);
+  background: #fff5f8;
+}
+
+.vl-hub-pill.is-active {
+  background: var(--v-ink, #1f1028);
+  border-color: var(--v-ink, #1f1028);
+  color: #ffffff;
+}
+
+.vl-hub-card {
+  margin-top: auto;
+  background: linear-gradient(145deg, #fdf9fc 0%, #f8f1f6 100%);
+  border: 1px solid #efe2ea;
+  border-radius: 20px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.vl-hub-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.vl-hub-card-top h3 {
+  margin: 0 0 4px;
+  font-size: 1.18rem;
+  font-weight: 800;
+  color: var(--v-ink, #1f1028);
+}
+
+.vl-hub-card-top p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--v-muted, #6f6277);
+}
+
+.vl-hub-live {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #eadce5;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #15803d;
+}
+
+.vl-hub-venues {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vl-hub-venue {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #eadce5;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--v-ink, #1f1028);
+}
+
+.vl-hub-venue svg {
+  color: var(--v-rose, #e5245e);
+}
+
+.vl-hub-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 0.83rem;
+  color: var(--v-muted, #6f6277);
+  font-weight: 600;
+}
+
+.vl-hub-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.vl-hub-cta {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+.vl-hub-bento {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.vl-bento-card {
+  background: var(--v-surface, #ffffff);
+  border: 1px solid var(--v-line, #ece3ef);
+  border-radius: 22px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vl-bento-card.is-featured {
+  grid-column: 1 / -1;
+  background: linear-gradient(135deg, #24132f 0%, #3a183f 55%, #5c1946 100%);
+  border-color: transparent;
+  color: #ffffff;
+  padding: 26px;
+}
+
+.vl-bento-ic {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: rgba(229, 36, 94, 0.1);
+  color: var(--v-rose, #e5245e);
+}
+
+.vl-bento-card.is-featured .vl-bento-ic {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fda4af;
+}
+
+.vl-bento-tag {
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fecdd3;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.vl-bento-card h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--v-ink, #1f1028);
+}
+
+.vl-bento-card.is-featured h3 {
+  color: #ffffff;
+  font-size: 1.2rem;
+}
+
+.vl-bento-card p {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--v-muted, #6f6277);
+}
+
+.vl-bento-card.is-featured p {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+@media (max-width: 960px) {
+  .vl-hubs-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .vl-hub-panel {
+    padding: 20px;
+    border-radius: 20px;
+  }
+
+  .vl-hub-card {
+    padding: 16px;
+  }
+
+  .vl-hub-card-top {
+    flex-direction: column;
+  }
+
+  .vl-hub-cta {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .vl-hub-bento {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

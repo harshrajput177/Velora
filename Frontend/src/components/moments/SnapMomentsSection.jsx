@@ -8,7 +8,13 @@ import {
   FiShare2,
   FiChevronLeft,
   FiChevronRight,
-  FiSend
+  FiSend,
+  FiGrid,
+  FiCoffee,
+  FiAward,
+  FiShoppingBag,
+  FiUsers,
+  FiFilm
 } from "react-icons/fi";
 import confetti from "canvas-confetti";
 import {
@@ -25,12 +31,12 @@ import Media from "../media/Media";
 import { personalizeInteraction } from "../../utils/photoInteraction";
 
 const CATEGORIES = [
-  { id: "all", label: "All" },
-  { id: "coffee", label: "☕ Coffee" },
-  { id: "dinner", label: "🍷 Dining" },
-  { id: "shopping", label: "🛍️ Shopping" },
-  { id: "event", label: "🥂 Events" },
-  { id: "movie", label: "🎬 Movies" }
+  { id: "all", label: "All", icon: <FiGrid size={13} /> },
+  { id: "coffee", label: "Coffee", icon: <FiCoffee size={13} /> },
+  { id: "dinner", label: "Dining", icon: <FiAward size={13} /> },
+  { id: "shopping", label: "Shopping", icon: <FiShoppingBag size={13} /> },
+  { id: "event", label: "Events", icon: <FiUsers size={13} /> },
+  { id: "movie", label: "Movies", icon: <FiFilm size={13} /> }
 ];
 
 const buildMomentFromCompanion = (c) => {
@@ -315,7 +321,7 @@ const SnapMomentsSection = ({ onOpenBookingModal, companions = null }) => {
                 onClick={() => handleCategoryChange(cat.id)}
                 className={`snap-chip ${selectedCategory === cat.id ? "is-active" : ""}`}
               >
-                {cat.label}
+                {cat.icon} {cat.label}
               </button>
             ))}
           </div>

@@ -7,7 +7,12 @@ import {
   FiRefreshCw,
   FiCheck,
   FiCompass,
-  FiCoffee
+  FiCoffee,
+  FiShield,
+  FiAlertTriangle,
+  FiRadio,
+  FiHome,
+  FiAward
 } from "react-icons/fi";
 import { fetchNearbyPlaces, getCurrentLocation } from "../../services/locationService";
 import "./NearbyPlaces.css";
@@ -113,24 +118,24 @@ const NearbyPlaces = ({ venue, companion, onPlaceSelect, selectedPlaceName }) =>
       {/* Category Pills */}
       <div className="d-flex gap-1.5 overflow-x-auto pb-1 mb-2.5 nearby-category-bar">
         {[
-          { id: "all", label: "🌟 All Spots", count: nearbyData?.total || 0 },
-          { id: "cafes", label: "☕ Cafes", count: nearbyData?.cafes?.length || 0 },
-          { id: "restaurants", label: "🍽️ Dining", count: nearbyData?.restaurants?.length || 0 },
-          { id: "hotels", label: "🏨 Luxury Hotels", count: nearbyData?.hotels?.length || 0 },
-          { id: "clubs", label: "🍸 Lounges", count: nearbyData?.clubs?.length || 0 }
+          { id: "all", label: "All Spots", icon: <FiStar size={12} />, count: nearbyData?.total || 0 },
+          { id: "cafes", label: "Cafes", icon: <FiCoffee size={12} />, count: nearbyData?.cafes?.length || 0 },
+          { id: "restaurants", label: "Dining", icon: <FiAward size={12} />, count: nearbyData?.restaurants?.length || 0 },
+          { id: "hotels", label: "Luxury Hotels", icon: <FiHome size={12} />, count: nearbyData?.hotels?.length || 0 },
+          { id: "clubs", label: "Lounges", icon: <FiCompass size={12} />, count: nearbyData?.clubs?.length || 0 }
         ].map(cat => (
           <button
             key={cat.id}
             type="button"
             onClick={() => setActiveCategory(cat.id)}
-            className={`btn btn-sm rounded-pill py-1 px-2.5 text-nowrap nearby-tab-pill ${
+            className={`btn btn-sm rounded-pill py-1 px-2.5 text-nowrap nearby-tab-pill d-inline-flex align-items-center gap-1 ${
               activeCategory === cat.id
                 ? "btn-danger fw-bold shadow-sm"
                 : "btn-light border text-muted"
             }`}
             style={{ fontSize: "0.76rem" }}
           >
-            {cat.label} {cat.count > 0 && <span className="opacity-75 ms-1">({cat.count})</span>}
+            {cat.icon} {cat.label} {cat.count > 0 && <span className="opacity-75 ms-1">({cat.count})</span>}
           </button>
         ))}
       </div>
@@ -147,8 +152,8 @@ const NearbyPlaces = ({ venue, companion, onPlaceSelect, selectedPlaceName }) =>
 
       {/* Error state */}
       {error && !loading && (
-        <div className="alert alert-warning py-2 px-3 small rounded-3 mb-2" style={{ fontSize: "0.8rem" }}>
-          ⚠️ {error}. Using verified fallback spots for {venue.split(",")[0]}.
+        <div className="alert alert-warning py-2 px-3 small rounded-3 mb-2 d-flex align-items-center gap-2" style={{ fontSize: "0.8rem" }}>
+          <FiAlertTriangle size={14} /> {error}. Using verified fallback spots for {venue.split(",")[0]}.
         </div>
       )}
 
@@ -166,7 +171,9 @@ const NearbyPlaces = ({ venue, companion, onPlaceSelect, selectedPlaceName }) =>
                 tabIndex={0}
               >
                 <div className="nearby-card-top">
-                  <span className="place-emoji-icon">{place.image || "📍"}</span>
+                  <span className="place-emoji-icon">
+                    {place.type === "cafe" ? <FiCoffee size={15} /> : <FiMapPin size={15} />}
+                  </span>
                   <div className="place-rating-badge">
                     <FiStar size={11} className="text-warning fill-warning" />
                     <span>{place.rating || "4.6"}</span>
@@ -203,11 +210,11 @@ const NearbyPlaces = ({ venue, companion, onPlaceSelect, selectedPlaceName }) =>
 
       {/* OpenStreetMap Attribution Footer */}
       <div className="mt-2.5 pt-2 border-top d-flex align-items-center justify-content-between text-muted" style={{ fontSize: "0.72rem" }}>
-        <span>
-          📡 Data: <strong>OpenStreetMap (OSM) Contributors</strong>
+        <span className="d-inline-flex align-items-center gap-1">
+          <FiRadio size={12} /> Data: <strong>OpenStreetMap (OSM) Contributors</strong>
         </span>
-        <span>
-          🛡️ Verified 100% public venue safety
+        <span className="d-inline-flex align-items-center gap-1">
+          <FiShield size={12} /> Verified 100% public venue safety
         </span>
       </div>
     </div>

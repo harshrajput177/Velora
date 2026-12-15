@@ -51,7 +51,7 @@ const PostDetailModal = ({
   headerExtra = null
 }) => {
   const navigate = useNavigate();
-  const { user, isAuthenticated } = useAuth();
+  const { user, profile, isAuthenticated } = useAuth();
   const [idx, setIdx] = useState(initialIdx);
   const [commentText, setCommentText] = useState("");
   const [replyTo, setReplyTo] = useState(null);
@@ -110,8 +110,8 @@ const PostDetailModal = ({
   const likedUsers = Array.isArray(interaction.likedUsers) ? interaction.likedUsers : [];
   const comments = Array.isArray(interaction.comments) ? interaction.comments : [];
   const myUserId = user?.id || user?._id ? String(user.id || user._id) : null;
-  const myAvatar = user?.photos?.[0] || "";
-  const myInitial = (user?.firstName || user?.name || "U").charAt(0).toUpperCase();
+  const myAvatar = profile?.photos?.[0] || user?.photos?.[0] || "";
+  const myInitial = (profile?.firstName || user?.firstName || user?.username || "V").charAt(0).toUpperCase();
 
   const notify = (msg, type = "success") => {
     if (onShowToast) onShowToast(msg, type);

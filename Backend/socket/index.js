@@ -140,7 +140,8 @@ const initSocket = (httpServer, allowedOrigins) => {
           mediaUrl: resolvedMediaUrl,
           mediaType: resolvedMediaUrl && mediaType === "text" ? "image" : mediaType,
           isEphemeral: Boolean(isEphemeral),
-          ephemeralDuration: Number(ephemeralDuration) || 0
+          ephemeralDuration: Number(ephemeralDuration) || 0,
+          ...(conversation.disappearMode === "permanent" && !isEphemeral ? { expiresAt: null } : {})
         });
 
         conversation.lastMessage = {

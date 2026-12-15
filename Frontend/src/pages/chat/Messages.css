@@ -53,10 +53,15 @@
   }
 }
 
-.ms-page button:focus-visible,
-.ms-page input:focus-visible {
-  outline: 3px solid rgba(225, 29, 72, 0.35);
+.ms-page button:focus-visible {
+  outline: 2px solid rgba(28, 25, 23, 0.25);
   outline-offset: 2px;
+}
+
+.ms-page input:focus,
+.ms-page input:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 
 /* ---------- Sidebar ---------- */
@@ -328,7 +333,7 @@
   }
 }
 
-/* ---------- Thread ---------- */
+/* ---------- Thread (WhatsApp-inspired clean chat canvas) ---------- */
 .ms-thread {
   flex: 1;
   min-height: 0;
@@ -337,6 +342,9 @@
   padding: 16px 14px;
   display: flex;
   flex-direction: column;
+  background-color: #f6f3f5;
+  background-image: radial-gradient(rgba(31, 16, 40, 0.045) 1px, transparent 1px);
+  background-size: 18px 18px;
 }
 .ms-thread-empty {
   margin: auto;
@@ -366,38 +374,42 @@
 
 .ms-row {
   display: flex;
-  margin-top: 10px;
+  margin-top: 6px;
 }
 .ms-row.is-grouped {
-  margin-top: 3px;
+  margin-top: 2px;
 }
 .ms-row.is-sent {
   justify-content: flex-end;
 }
 
 .ms-bubble {
-  max-width: 82%;
-  padding: 9px 13px 7px;
-  border-radius: 18px;
-  font-size: 0.93rem;
-  line-height: 1.45;
+  max-width: 80%;
+  padding: 6px 10px;
+  border-radius: 14px;
+  font-size: 0.875rem;
+  line-height: 1.36;
   overflow-wrap: anywhere;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 2px 8px;
 }
 @media (min-width: 768px) {
   .ms-bubble {
-    max-width: 68%;
+    max-width: 66%;
   }
 }
 .ms-bubble.is-sent {
   background: var(--rose);
   color: #fff;
-  border-bottom-right-radius: 5px;
+  border-bottom-right-radius: 4px;
 }
 .ms-bubble.is-received {
   background: #fff;
   color: var(--ink);
   border: 1px solid var(--line);
-  border-bottom-left-radius: 5px;
+  border-bottom-left-radius: 4px;
 }
 .ms-text {
   margin: 0;
@@ -413,44 +425,106 @@
 .ms-media {
   display: block;
   width: 100%;
-  max-height: 240px;
-  margin-bottom: 6px;
-  border-radius: 12px;
+  max-width: 260px;
+  max-height: 280px;
+  margin-bottom: 0;
+  border-radius: 14px;
   object-fit: cover;
 }
 
-.ms-moment {
-  display: flex;
+/* Clean WhatsApp-style neutral cards (no red background on photos or View Once) */
+.ms-bubble.is-media-bubble {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 4px 4px 5px;
+  background: #ffffff !important;
+  color: var(--ink) !important;
+  border: 1px solid #e6dee4;
+  border-radius: 14px;
+  box-shadow: 0 2px 6px rgba(20, 12, 24, 0.05);
+}
+
+.ms-media-caption {
+  padding: 5px 8px 1px;
+  font-size: 0.86rem;
+  color: var(--ink);
+}
+
+.ms-bubble.is-media-bubble .ms-time {
+  align-self: flex-end;
+  padding: 4px 6px 1px;
+  color: var(--muted);
+  opacity: 1;
+}
+
+.ms-bubble.is-moment-bubble .ms-time {
+  padding: 0;
+  color: var(--muted);
+  opacity: 1;
+}
+
+.ms-bubble.is-media-bubble .ms-ticks.is-seen,
+.ms-bubble.is-moment-bubble .ms-ticks.is-seen {
+  color: #0ea5e9;
+}
+
+.ms-bubble.is-moment-bubble {
+  flex-wrap: nowrap;
   align-items: center;
   gap: 10px;
-  width: 100%;
-  padding: 8px 10px;
+  padding: 6px 11px;
+  background: #ffffff !important;
+  color: var(--ink) !important;
+  border: 1px solid #e6dee4;
+  border-radius: 13px;
+  min-width: 0;
+  box-shadow: 0 1px 4px rgba(20, 12, 24, 0.04);
+}
+
+.ms-moment {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
   text-align: left;
   border: 0;
-  border-radius: 12px;
-  background: #1c1917;
-  color: #fff;
+  background: transparent;
+  color: var(--ink);
   cursor: pointer;
 }
-.ms-moment-icon {
-  display: flex;
+
+.ms-view-once-badge {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
-  background: rgba(251, 191, 36, 0.2);
-  color: #fbbf24;
+  border: 1.6px dashed #15803d;
+  color: #15803d;
+  font-size: 0.72rem;
+  font-weight: 800;
   flex-shrink: 0;
 }
+
+.ms-moment-copy {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
 .ms-moment strong {
   display: block;
-  font-size: 0.88rem;
+  font-size: 0.83rem;
+  font-weight: 700;
+  color: var(--ink);
 }
+
 .ms-moment small {
   display: block;
-  font-size: 0.74rem;
-  color: rgba(255, 255, 255, 0.65);
+  font-size: 0.69rem;
+  color: var(--muted);
 }
 
 /* ---------- Composer ---------- */
@@ -838,4 +912,215 @@
   margin: 0 14px 6px;
   font-size: 0.76rem;
   color: var(--v-muted, #7a6b84);
+}
+
+/* ---------- Snapchat-style Three-Dots Delete Chats Menu ---------- */
+.ms-more-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.ms-more-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.ms-more-btn:hover,
+.ms-more-btn.is-open {
+  background: #f3eff2;
+  border-color: #e6dee4;
+}
+
+.ms-more-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 268px;
+  background: #ffffff;
+  border: 1px solid #ece4ea;
+  border-radius: 18px;
+  padding: 8px;
+  box-shadow: 0 18px 44px rgba(20, 12, 24, 0.16);
+  z-index: 40;
+  animation: msMenuPop 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes msMenuPop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ms-more-header {
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid #f2ecf0;
+  margin-bottom: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ms-more-header span {
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+
+.ms-more-header small {
+  font-size: 0.73rem;
+  color: var(--muted);
+}
+
+.ms-more-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.ms-more-item:hover {
+  background: #faf6f8;
+}
+
+.ms-more-item.is-active {
+  background: #fff1f4;
+}
+
+.ms-more-ic {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: #f3eff2;
+  color: var(--ink);
+}
+
+.ms-more-ic.is-permanent {
+  background: #ecfdf5;
+  color: #15803d;
+}
+
+.ms-more-ic.is-24h {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.ms-more-ic.is-immediate {
+  background: #ffe4ea;
+  color: #e11d48;
+}
+
+.ms-more-txt {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ms-more-txt strong {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.ms-more-txt small {
+  font-size: 0.73rem;
+  color: var(--muted);
+}
+
+.ms-more-check {
+  color: #e11d48;
+  flex-shrink: 0;
+}
+
+.ms-ephemeral-note.is-immediate {
+  background: #fff1f4;
+  border-color: #fecdd3;
+  color: #9f1239;
+}
+
+.ms-ephemeral-note.is-permanent {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #166534;
+}
+
+/* ---------- WhatsApp-style Read Receipts ---------- */
+.ms-time {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  margin-left: auto;
+  margin-top: 0;
+  font-size: 0.64rem;
+  line-height: 1;
+  white-space: nowrap;
+  opacity: 0.78;
+}
+
+.ms-ticks {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 2px;
+  opacity: 0.75;
+}
+
+.ms-ticks.is-seen {
+  opacity: 1;
+  color: #bae6fd;
+}
+
+.ms-tick-2 {
+  margin-left: -6px;
+}
+
+/* ---------- Text Quick Snap Viewer Card ---------- */
+.ms-viewer-text-card {
+  width: 100%;
+  min-height: 280px;
+  padding: 36px 24px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #2a1236 0%, #9f1239 100%);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.ms-viewer-text-card p {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.45;
+  word-break: break-word;
 }

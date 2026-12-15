@@ -1,17 +1,31 @@
 import React, { useState } from "react";
-import { FiCalendar, FiMapPin, FiClock, FiX, FiCheck } from "react-icons/fi";
+import {
+  FiCalendar,
+  FiMapPin,
+  FiClock,
+  FiX,
+  FiCheck,
+  FiCoffee,
+  FiAward,
+  FiFilm,
+  FiMoon,
+  FiShoppingBag,
+  FiMusic,
+  FiHeart,
+  FiMessageCircle
+} from "react-icons/fi";
 import confetti from "canvas-confetti";
 import { createDateRequestApi, openConversationApi } from "../../services/apiService";
 import { useAuth } from "../../context/AuthContext";
 import "./DateRequestModal.css";
 
 const activities = [
-  { id: "coffee", name: "☕ Coffee & Cafe", emoji: "☕", desc: "Casual cafe hangout" },
-  { id: "dinner", name: "🍽️ Dinner & Food", emoji: "🍽️", desc: "Fine dining experience" },
-  { id: "movie", name: "🎬 Movie Night", emoji: "🎬", desc: "Cinema together" },
-  { id: "walk", name: "🌙 Night Walk", emoji: "🌙", desc: "Scenic stroll" },
-  { id: "shopping", name: "🛍️ Shopping", emoji: "🛍️", desc: "Mall companion" },
-  { id: "event", name: "🎵 Live Event", emoji: "🎵", desc: "Concerts & shows" }
+  { id: "coffee", name: "Coffee & Cafe", icon: <FiCoffee size={18} />, desc: "Casual cafe hangout" },
+  { id: "dinner", name: "Dinner & Food", icon: <FiAward size={18} />, desc: "Fine dining experience" },
+  { id: "movie", name: "Movie Night", icon: <FiFilm size={18} />, desc: "Cinema together" },
+  { id: "walk", name: "Night Walk", icon: <FiMoon size={18} />, desc: "Scenic stroll" },
+  { id: "shopping", name: "Shopping", icon: <FiShoppingBag size={18} />, desc: "Mall companion" },
+  { id: "event", name: "Live Event", icon: <FiMusic size={18} />, desc: "Concerts & shows" }
 ];
 
 const DateRequestModal = ({ show, onHide, partner, onSuccess }) => {
@@ -82,7 +96,7 @@ const DateRequestModal = ({ show, onHide, partner, onSuccess }) => {
             </div>
             <div className="header-info">
               <h2 className="header-title">Plan a date with {partner?.firstName}</h2>
-              <p className="header-subtitle">Let's make it special ✨</p>
+              <p className="header-subtitle">Let&apos;s make it special</p>
             </div>
           </div>
           <button className="close-btn" onClick={onHide} aria-label="Close">
@@ -96,7 +110,7 @@ const DateRequestModal = ({ show, onHide, partner, onSuccess }) => {
             {/* ACTIVITY SELECTION */}
             <div className="form-section">
               <label className="section-label">
-                <span className="emoji">💝</span>
+                <span className="emoji"><FiHeart size={15} /></span>
                 Choose an Experience
               </label>
               <div className="activity-grid">
@@ -107,8 +121,8 @@ const DateRequestModal = ({ show, onHide, partner, onSuccess }) => {
                     onClick={() => setActivity(act.id)}
                     className={`activity-card ${activity === act.id ? "active" : ""}`}
                   >
-                    <div className="activity-emoji">{act.emoji}</div>
-                    <div className="activity-name">{act.name.split(" ")[1]}</div>
+                    <div className="activity-emoji">{act.icon}</div>
+                    <div className="activity-name">{act.name}</div>
                   </button>
                 ))}
               </div>
@@ -117,8 +131,8 @@ const DateRequestModal = ({ show, onHide, partner, onSuccess }) => {
             {/* DATE & TIME */}
             <div className="form-section">
               <label className="section-label">
-                <span className="emoji">📅</span>
-                When & Where
+                <span className="emoji"><FiCalendar size={15} /></span>
+                When &amp; Where
               </label>
               <div className="datetime-grid">
                 <div className="input-group">
@@ -147,7 +161,7 @@ const DateRequestModal = ({ show, onHide, partner, onSuccess }) => {
             {/* VENUE */}
             <div className="form-section">
               <label className="section-label">
-                <span className="emoji">📍</span>
+                <span className="emoji"><FiMapPin size={15} /></span>
                 Public Venue
               </label>
               <input
@@ -164,7 +178,7 @@ const DateRequestModal = ({ show, onHide, partner, onSuccess }) => {
             {/* NOTES */}
             <div className="form-section">
               <label className="section-label">
-                <span className="emoji">💬</span>
+                <span className="emoji"><FiMessageCircle size={15} /></span>
                 Message (Optional)
               </label>
               <textarea

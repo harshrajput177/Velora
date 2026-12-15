@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import {
   FiX, FiHeart, FiEye, FiTrash2, FiChevronLeft, FiChevronRight,
@@ -323,7 +324,7 @@ export default function StoryViewerModal({
     storyIdx < currentGroup.stories.length - 1 ||
     (!currentGroup.isMe && groupIdx < viewerGroups.length - 1);
 
-  return (
+  return createPortal(
     <div
       className="ig-svm-backdrop"
       onClick={onClose}
@@ -703,6 +704,7 @@ export default function StoryViewerModal({
           <FiChevronRight />
         </button>
       )}
-    </div>
+    </div>,
+    document.body
   );
 }

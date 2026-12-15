@@ -563,12 +563,20 @@
 .ig-input {
   flex: 1;
   min-width: 0;
-  border: none;
+  border: none !important;
   background: transparent;
   padding: 6px 2px;
   font-size: 0.9rem;
   color: #111827;
-  outline: none;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.ig-input:focus,
+.ig-input:focus-visible {
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 .ig-input::placeholder {

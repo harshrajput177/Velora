@@ -15,6 +15,8 @@ import {
   FiStar,
   FiClock,
   FiSliders,
+  FiHeart,
+  FiUser,
 } from "react-icons/fi";
 import confetti from "canvas-confetti";
 import "./AvailableNow.css";
@@ -210,14 +212,14 @@ const AvailableNow = () => {
             className={`avail-gender-tab ${genderFilter === "FEMALE" ? "is-active" : ""}`}
             onClick={() => setGenderFilter("FEMALE")}
           >
-            💖 Women <span>({femaleCount})</span>
+            <FiHeart size={14} /> Women <span>({femaleCount})</span>
           </button>
           <button
             type="button"
             className={`avail-gender-tab ${genderFilter === "MALE" ? "is-active" : ""}`}
             onClick={() => setGenderFilter("MALE")}
           >
-            👔 Men <span>({maleCount})</span>
+            <FiUser size={14} /> Men <span>({maleCount})</span>
           </button>
         </div>
       </div>
@@ -341,7 +343,7 @@ const AvailableNow = () => {
               key={c.userId || c.id}
               className={
                 viewMode === "grid"
-                  ? "col-12 col-sm-6 col-md-4 col-xl-3"
+                  ? "col-6 col-sm-6 col-md-4 col-xl-3"
                   : "col-12 col-sm-6 col-lg-4 col-xl-3"
               }
             >

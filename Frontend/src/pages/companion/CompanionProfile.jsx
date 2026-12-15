@@ -752,55 +752,6 @@ const CompanionProfile = () => {
             </section>
           )}
 
-          {/* Compatibility Card */}
-          <section className="cp-card cp-pad cp-compat-section">
-            <div className="cp-compat-top">
-              <div className="cp-ring" style={{ "--p": compat.score }}>
-                <div className="cp-ring-inner">
-                  <strong>{compat.score}%</strong>
-                  <small>match</small>
-                </div>
-              </div>
-              <div>
-                <h3 className="cp-compat-title">
-                  <FiHeart size={16} /> Compatibility Match
-                </h3>
-                <p className="cp-compat-desc">{compat.highlightReason}</p>
-              </div>
-            </div>
-
-            <div className="cp-compat-meters">
-              {[
-                ["Vibe & lifestyle", Math.round(((compat.breakdown.vibeMatch || 0) / 40) * 100)],
-                ["Interests", Math.round(((compat.breakdown.interestMatch || 0) / 40) * 100)],
-                ["Availability", Math.round(((compat.breakdown.availabilityMatch || 0) / 20) * 100)]
-              ].map(([label, value]) => (
-                <div key={label}>
-                  <div className="cp-meter-head">
-                    <span>{label}</span>
-                    <span>{value}%</span>
-                  </div>
-                  <div className="cp-meter-bar-track">
-                    <div className="cp-meter-bar-fill" style={{ width: `${value}%` }} />
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {compat.commonInterests && compat.commonInterests.length > 0 && (
-              <div className="cp-compat-shared">
-                <small>Shared interests you both enjoy</small>
-                <div className="cp-tags">
-                  {compat.commonInterests.map((item, i) => (
-                    <span key={i} className="cp-tag cp-tag-outline">
-                      {item}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </section>
-
           {/* Instagram-style Posts Section (replaces old Photo gallery) */}
           <section className="cp-card cp-posts-section" aria-label="User posts">
             <div className="cp-ig-tabs-bar">
@@ -1172,6 +1123,55 @@ const CompanionProfile = () => {
               </ul>
             </div>
           </div>
+
+          {/* Compatibility Card (moved to the right column) */}
+          <section className="cp-card cp-pad cp-compat-section">
+            <div className="cp-compat-top">
+              <div className="cp-ring" style={{ "--p": compat.score }}>
+                <div className="cp-ring-inner">
+                  <strong>{compat.score}%</strong>
+                  <small>match</small>
+                </div>
+              </div>
+              <div>
+                <h3 className="cp-compat-title">
+                  <FiHeart size={16} /> Compatibility Match
+                </h3>
+                <p className="cp-compat-desc">{compat.highlightReason}</p>
+              </div>
+            </div>
+
+            <div className="cp-compat-meters">
+              {[
+                ["Vibe & lifestyle", Math.round(((compat.breakdown.vibeMatch || 0) / 40) * 100)],
+                ["Interests", Math.round(((compat.breakdown.interestMatch || 0) / 40) * 100)],
+                ["Availability", Math.round(((compat.breakdown.availabilityMatch || 0) / 20) * 100)]
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <div className="cp-meter-head">
+                    <span>{label}</span>
+                    <span>{value}%</span>
+                  </div>
+                  <div className="cp-meter-bar-track">
+                    <div className="cp-meter-bar-fill" style={{ width: `${value}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {compat.commonInterests && compat.commonInterests.length > 0 && (
+              <div className="cp-compat-shared">
+                <small>Shared interests you both enjoy</small>
+                <div className="cp-tags">
+                  {compat.commonInterests.map((item, i) => (
+                    <span key={i} className="cp-tag cp-tag-outline">
+                      {item}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
         </aside>
       </div>
 

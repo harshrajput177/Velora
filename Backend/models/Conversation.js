@@ -23,6 +23,11 @@ const conversationSchema = new mongoose.Schema(
       type: Map,
       of: Number,
       default: {}
+    },
+    disappearMode: {
+      type: String,
+      enum: ["permanent", "24h", "immediate"],
+      default: "24h"
     }
   },
   {

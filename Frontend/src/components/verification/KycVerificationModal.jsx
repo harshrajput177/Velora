@@ -219,8 +219,8 @@ const KycVerificationModal = ({ show, onHide, onVerified }) => {
                   maxLength={docType === "AADHAAR" ? 14 : 10}
                   required
                 />
-                <span className="vkyc-hint">
-                  🔒 Data Privacy Guarantee: Number is masked (XXXX-XXXX-1234) in compliance with DPDP Act 2023.
+                <span className="vkyc-hint d-inline-flex align-items-center gap-1">
+                  <FiLock size={12} /> Data Privacy Guarantee: Number is masked (XXXX-XXXX-1234) in compliance with DPDP Act 2023.
                 </span>
               </div>
 

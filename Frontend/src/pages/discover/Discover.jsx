@@ -248,7 +248,7 @@ const Discover = () => {
           {visibleProfiles.map(p => (
             <div
               key={p.userId || p.id}
-              className={viewMode === "grid" ? "col-12 col-sm-6 col-md-4 col-xl-3" : "col-12 col-sm-6 col-md-4 col-xl-3"}
+              className={viewMode === "grid" ? "col-6 col-sm-6 col-md-4 col-xl-3" : "col-12 col-sm-6 col-md-4 col-xl-3"}
             >
               <ProfileCard
                 profile={p}

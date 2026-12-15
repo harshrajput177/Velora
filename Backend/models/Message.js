@@ -42,6 +42,16 @@ const messageSchema = new mongoose.Schema(
       type: Number,
       default: 0
     },
+    snapViewed: {
+      type: Boolean,
+      default: false
+    },
+    snapViewedBy: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User"
+      }
+    ],
     attachments: {
       type: [String],
       default: []
